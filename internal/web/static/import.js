@@ -91,9 +91,12 @@ export function openImport(box, api, getConversations) {
       const ambiguous = people.length > 1;
       const select = el("select", {},
         t.match_id ? el("option", { value: `match:${t.match_id}` }, `→ ${t.match_name}`) : null,
-        people.map((p) => el("option", { value: `start:${p.fbid}`, selected: t.suggested === "start" },
+        people.map((p) => el("option", { value: `start:${p.fbid}`, selected: t.suggested_fbid === p.fbid },
           `→ open the Messenger chat with ${p.name}`
-          + (p.source === "contact" ? " (from your group chats)" : " (found on Messenger)")
+          + (p.source === "contact" ? " (from your group chats)"
+            : p.has_chat ? " (your existing chat)"
+              : p.is_contact ? " (connected to you)"
+                : ` (not connected to you${p.context ? `: ${p.context}` : ""})`)
           + (ambiguous ? ` · ID ${p.fbid}` : ""))),
         el("option", { value: "skip", selected: !t.match_id && t.suggested !== "start" }, "Skip"),
         el("option", { value: "new" }, "→ a separate read-only chat with just this history"),

@@ -20,8 +20,9 @@ type ThreadPlan struct {
 	MatchName string `json:"match_name,omitempty"`
 	// For a DM with no conversation here yet: Messenger users with the other person's name, whose chat could be
 	// opened and imported into. Suggested is set when there's exactly one.
-	People    []PersonOption `json:"people"`
-	Suggested string         `json:"suggested,omitempty"`
+	People        []PersonOption `json:"people"`
+	Suggested     string         `json:"suggested,omitempty"`
+	SuggestedFBID string         `json:"suggested_fbid,omitempty"`
 }
 
 // PersonOption is someone an unmatched DM could be with.
@@ -30,8 +31,9 @@ type PersonOption struct {
 	Name string `json:"name"`
 	// "contact" if this server already knows them (eg from a group chat), "search" if found by Messenger's search.
 	Source string `json:"source"`
-	// From the search: whether Messenger counts them as a contact (vs anyone on Facebook), and the line it shows
-	// under their name.
+	// From the search: whether you already have a chat with them, whether Messenger counts them as connected to
+	// you (vs anyone on Facebook), and the line it shows under their name.
+	HasChat   bool   `json:"has_chat"`
 	IsContact bool   `json:"is_contact"`
 	Context   string `json:"context,omitempty"`
 }

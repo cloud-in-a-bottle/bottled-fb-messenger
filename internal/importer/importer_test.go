@@ -467,8 +467,12 @@ func TestUnmatchedDMsOpenTheRealChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// As Messenger's search returns them: your existing chat with Dana, plus strangers with the same or a similar
+	// name; and for Eve, only strangers.
 	f.chats.search["Dana Found"] = []PersonOption{
-		{FBID: "400", Name: "Dana Found", Source: "search"}, {FBID: "401", Name: "Dana Foundling", Source: "search"},
+		{FBID: "400", Name: "Dana Found", Source: "search", HasChat: true, IsContact: true},
+		{FBID: "402", Name: "Dana Found", Source: "search", Context: "Lives in Springfield"},
+		{FBID: "401", Name: "Dana Foundling", Source: "search"},
 	}
 	f.chats.search["Eve Twice"] = []PersonOption{
 		{FBID: "500", Name: "Eve Twice", Source: "search"}, {FBID: "501", Name: "Eve Twice", Source: "search"},
@@ -489,14 +493,14 @@ func TestUnmatchedDMsOpenTheRealChat(t *testing.T) {
 	for _, tp := range status.Plan.Threads {
 		plans[tp.Name] = tp
 	}
-	if p := plans["Carol Known"]; p.Suggested != "start" || len(p.People) != 1 || p.People[0].FBID != "300" || p.People[0].Source != "contact" {
+	if p := plans["Carol Known"]; p.Suggested != "start" || p.SuggestedFBID != "300" || len(p.People) != 1 || p.People[0].Source != "contact" {
 		t.Fatalf("Carol: %+v", p)
 	}
-	if p := plans["Dana Found"]; p.Suggested != "start" || len(p.People) != 1 || p.People[0].FBID != "400" {
-		t.Fatalf("Dana: only the exact name should count: %+v", p)
+	if p := plans["Dana Found"]; p.Suggested != "start" || p.SuggestedFBID != "400" || len(p.People) != 2 {
+		t.Fatalf("Dana: the existing chat should be suggested over a same-name stranger: %+v", p)
 	}
 	if p := plans["Eve Twice"]; p.Suggested != "" || len(p.People) != 2 {
-		t.Fatalf("Eve: two people with the name shouldn't be guessed between: %+v", p)
+		t.Fatalf("Eve: strangers shouldn't be suggested: %+v", p)
 	}
 	if p := plans["Fay Nobody"]; p.Suggested != "" || len(p.People) != 0 {
 		t.Fatalf("Fay: %+v", p)

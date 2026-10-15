@@ -889,7 +889,8 @@ async function openNewChat() {
       const found = await api("GET", `/api/people/search?q=${encodeURIComponent(q)}`);
       label.textContent = `On Messenger, for “${q}”:`;
       list.replaceChildren(...found.map((p) => el("li", { onclick: () => start(p) },
-        avatar(p.name, `f${p.fbid}`), el("span", {}, p.name))));
+        avatar(p.name, `f${p.fbid}`), el("span", {}, p.name, el("small", { class: "hint" },
+          p.has_chat ? " · your chat" : p.is_contact ? " · connected" : p.context ? ` · ${p.context}` : " · not connected")))));
       if (!found.length) list.append(el("li", { class: "hint" }, "Nobody found."));
     } catch (err) { toast(err.message); } finally { button.disabled = false; }
   });

@@ -252,8 +252,17 @@ func (m *Manager) findPeople(ctx context.Context, plan *Plan) error {
 				}
 			}
 		}
-		if len(tp.People) == 1 {
+		// Search covers everyone on Facebook, so a common name has strangers too. Suggest only someone you already
+		// have a chat with or are connected to, and only if there's exactly one such person.
+		var known []PersonOption
+		for _, p := range tp.People {
+			if p.Source == "contact" || p.HasChat || p.IsContact {
+				known = append(known, p)
+			}
+		}
+		if len(known) == 1 {
 			tp.Suggested = string(ActionStart)
+			tp.SuggestedFBID = known[0].FBID
 		}
 	}
 	return nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -48,7 +49,9 @@ func (s *Service) StartChat(ctx context.Context, fbid string) (int64, error) {
 type FoundPerson struct {
 	FBID string `json:"fbid"`
 	Name string `json:"name"`
-	// Messenger counts them as a contact (a friend, or someone you've chatted with), not just anyone on Facebook.
+	// You already have a one-to-one chat with them on Messenger.
+	HasChat bool `json:"has_chat"`
+	// Messenger counts them as connected to you, not just anyone on Facebook.
 	IsContact bool `json:"is_contact"`
 	// What Messenger shows under the name, eg "Friends on Facebook" or "Lives in Boston".
 	Context string `json:"context,omitempty"`
@@ -87,51 +90,47 @@ func (s *Service) SearchPeople(ctx context.Context, query string) ([]FoundPerson
 	if err != nil {
 		return nil, fmt.Errorf("searching Messenger: %w", err)
 	}
+	// People you already chat with come back as their chat (OtherUserId set), which Messenger doesn't mark as
+	// messageable since it's a chat rather than a person; everyone else comes back as a person.
 	found := []FoundPerson{}
+	seen := make(map[int64]int)
 	for _, r := range resp.LSInsertSearchResult {
-		if !r.ThreadType.IsOneToOne() || !r.CanViewerMessage || r.GetFBID() == 0 {
+		fbid := r.GetFBID()
+		hasChat := r.OtherUserId != 0
+		if !r.ThreadType.IsOneToOne() || fbid == 0 || (!r.CanViewerMessage && !hasChat) {
 			continue
 		}
 		line := r.ContextLine
 		if r.SecondaryContextLine != "" {
 			line = strings.TrimSpace(line + " · " + r.SecondaryContextLine)
 		}
-		found = append(found, FoundPerson{
-			FBID:      strconv.FormatInt(r.GetFBID(), 10),
+		p := FoundPerson{
+			FBID:      strconv.FormatInt(fbid, 10),
 			Name:      r.DisplayName,
-			IsContact: r.Type_ == table.SearchTypeContact && !r.IsViewerUnconnected,
+			HasChat:   hasChat,
+			IsContact: hasChat || (r.Type_ == table.SearchTypeContact && !r.IsViewerUnconnected),
 			Context:   strings.Trim(line, " ·"),
-		})
+		}
+		if i, ok := seen[fbid]; ok {
+			found[i].HasChat = found[i].HasChat || p.HasChat
+			found[i].IsContact = found[i].IsContact || p.IsContact
+			continue
+		}
+		seen[fbid] = len(found)
+		found = append(found, p)
 	}
+	// Chats first, then contacts, then everyone else, as Messenger itself orders them.
+	sort.SliceStable(found, func(i, j int) bool {
+		rank := func(p FoundPerson) int {
+			switch {
+			case p.HasChat:
+				return 0
+			case p.IsContact:
+				return 1
+			}
+			return 2
+		}
+		return rank(found[i]) < rank(found[j])
+	})
 	return found, nil
-}
-
-// SearchDebug is TEMPORARY: the raw search results of both requests, unfiltered.
-func (s *Service) SearchDebug(ctx context.Context, query string) (map[string]any, error) {
-	login := s.currentLogin(ctx)
-	if login == nil {
-		return nil, ErrNotLoggedIn
-	}
-	client := login.Client.(*connector.MetaClient).Client
-	task := &socket.SearchUserTask{
-		Query: query,
-		SupportedTypes: []table.SearchType{
-			table.SearchTypeContact, table.SearchTypeGroup, table.SearchTypePage, table.SearchTypeNonContact,
-			table.SearchTypeIGContactFollowing, table.SearchTypeIGContactNonFollowing,
-			table.SearchTypeIGNonContactFollowing, table.SearchTypeIGNonContactNonFollowing,
-			table.SearchTypeCommunityMessagingThread,
-		},
-		SurfaceType: 5,
-	}
-	secondary := *task
-	secondary.Secondary = true
-	primary, err := client.ExecuteTasks(ctx, task)
-	if err != nil {
-		return nil, err
-	}
-	second, err := client.ExecuteTasks(ctx, &secondary)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"primary": primary.LSInsertSearchResult, "secondary": second.LSInsertSearchResult}, nil
 }

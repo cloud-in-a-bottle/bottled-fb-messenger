@@ -80,15 +80,6 @@ func (s *Server) searchPeople(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, badRequest("q is required"))
 		return
 	}
-	if r.URL.Query().Get("debug") == "1" {
-		raw, err := s.svc.SearchDebug(r.Context(), q)
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		writeJSON(w, raw)
-		return
-	}
 	found, err := s.svc.SearchPeople(r.Context(), q)
 	if errors.Is(err, messenger.ErrNotLoggedIn) {
 		err = badRequest(err.Error())
