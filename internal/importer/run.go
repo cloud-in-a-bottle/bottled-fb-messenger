@@ -29,6 +29,8 @@ type Action string
 
 const (
 	ActionMatch Action = "match"
+	// Open the Messenger chat with a person (Selection.FBID) and import into it.
+	ActionStart Action = "start"
 	ActionNew   Action = "new"
 	ActionSkip  Action = "skip"
 )
@@ -38,6 +40,7 @@ type Selection struct {
 	File           string `json:"file"`
 	Action         Action `json:"action"`
 	ConversationID int64  `json:"conversation_id"`
+	FBID           string `json:"fbid"`
 }
 
 // Counts are an import's running totals.
@@ -51,6 +54,7 @@ type Counts struct {
 }
 
 type runner struct {
+	chats Chats
 	// Names resolved to people for the thread being imported.
 	people   map[string]int64
 	e        *export
@@ -84,8 +88,11 @@ func (r *runner) run(ctx context.Context, selections []Selection) error {
 		if _, ok := byFile[s.File]; !ok {
 			return invalidExport{fmt.Errorf("no chat %q in the export", s.File)}
 		}
-		if s.Action != ActionMatch && s.Action != ActionNew {
+		if s.Action != ActionMatch && s.Action != ActionNew && s.Action != ActionStart {
 			return invalidExport{fmt.Errorf("unknown action %q", s.Action)}
+		}
+		if s.Action == ActionStart && s.FBID == "" {
+			return invalidExport{fmt.Errorf("no person to open a chat with for %q", s.File)}
 		}
 		todo = append(todo, s)
 	}
@@ -106,6 +113,12 @@ func (r *runner) run(ctx context.Context, selections []Selection) error {
 func (r *runner) importThread(ctx context.Context, t thread, s Selection) error {
 	conversationID := s.ConversationID
 	r.people = make(map[string]int64)
+	if s.Action == ActionStart {
+		var err error
+		if conversationID, err = r.chats.StartChat(ctx, s.FBID); err != nil {
+			return fmt.Errorf("opening the Messenger chat: %w", err)
+		}
+	}
 	if s.Action == ActionNew {
 		res, err := r.st.Tx(ctx, func(tx *store.Tx) error {
 			var err error

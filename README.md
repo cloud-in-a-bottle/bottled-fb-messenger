@@ -16,16 +16,22 @@ on your server, and puts a web chat UI on top.
    up to 1,000 missed messages per chat are caught up. Older history isn't fetched: reading every chat back to the
    start is traffic no normal client makes, so it's off. To turn it on, set `Queue.Enabled` in
    `internal/messenger/service.go`; it then works through every chat, 100 messages every 20 seconds.
-3. **Import encrypted chat history (optional).** End-to-end encrypted chats (most one-to-one chats now) only get
+3. **Start a chat.** *New chat* lists people from your chats here, and can search Messenger for anyone else.
+   Encrypted one-to-one chats with no recent activity may not be in the list until you open them this way.
+4. **Import encrypted chat history (optional).** End-to-end encrypted chats (most one-to-one chats now) only get
    messages from after this server logged in. To fill in what came before: on messenger.com, open Privacy & safety ›
    End-to-end encrypted chats › Message storage › *Download secure storage data*, and upload the zip in settings ›
    *Import encrypted chat history*. The export identifies people only by display name and has no message IDs, so
    each chat is matched to an existing conversation by name (you review the matches before importing), and
-   messages are deduplicated against what's already here by author, text and time. Chats with no match can go into
-   a read-only conversation holding just the imported history. Importing the same export again changes nothing.
+   messages are deduplicated against what's already here by author, text and time. Many encrypted one-to-one chats
+   aren't here until there's new activity in them (the connector's chat-list sync doesn't include them), so for a
+   chat with no match the importer looks the person up, among people known from other chats or with Messenger's
+   search, and offers to open your Messenger chat with them and import into it. Only an exact, unambiguous name
+   match is suggested; otherwise the chat is skipped unless you choose, or you can put it in a read-only
+   conversation holding just the imported history. Importing the same export again changes nothing.
    If the export has anything the importer doesn't recognize (unknown fields, message types or files, or messages it
    would drop), the review lists it and the import only runs if you confirm leaving that data out.
-4. **Chat.** Text, photos/videos/files, replies, reactions, edits and unsending work in both directions; read
+5. **Chat.** Text, photos/videos/files, replies, reactions, edits and unsending work in both directions; read
    receipts and typing indicators show up live. Search covers all stored messages.
 
 If Meta ends the session (eg you changed your password, or logged out everywhere), the app says so and offers to log

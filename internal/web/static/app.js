@@ -858,23 +858,41 @@ async function openNewChat() {
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
   const start = async (c) => {
     try {
-      const id = c.conversation_id || (await api("POST", "/api/conversations", { person_id: c.person_id })).id;
+      const target = c.person_id ? { person_id: c.person_id } : { fbid: c.fbid };
+      const id = c.conversation_id || (await api("POST", "/api/conversations", target)).id;
       close();
       await refreshConversations();
       location.hash = `#/c/${id}`;
     } catch (err) { toast(err.message); }
   };
-  const contacts = await api("GET", "/api/contacts");
+  const contacts = (await api("GET", "/api/contacts")).filter((c) => /^[0-9]+$/.test(c.fbid));
   const list = backdrop.querySelector("#contacts");
-  const render = (filter) => {
-    const f = filter.toLowerCase();
+  const label = backdrop.querySelector("#contacts-label");
+  const filter = backdrop.querySelector("#contact-filter");
+  const render = (f) => {
+    f = f.toLowerCase();
+    label.textContent = "People from your chats here. To find anyone else, search Messenger.";
     list.replaceChildren(...contacts
       .filter((c) => !f || c.name.toLowerCase().includes(f))
       .map((c) => el("li", { onclick: () => start(c) },
         avatar(c.name, `p${c.person_id}`, c.avatar_sha256), el("span", {}, c.name))));
-    if (!list.children.length) list.append(el("li", { class: "hint" }, "No contacts."));
+    if (!list.children.length) list.append(el("li", { class: "hint" }, "No matches here; try searching Messenger."));
   };
-  backdrop.querySelector("#contact-filter").addEventListener("input", (e) => render(e.target.value));
+  filter.addEventListener("input", (e) => render(e.target.value));
+  backdrop.querySelector("#people-search").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = filter.value.trim();
+    if (!q) return;
+    const button = e.target.querySelector("button");
+    button.disabled = true;
+    try {
+      const found = await api("GET", `/api/people/search?q=${encodeURIComponent(q)}`);
+      label.textContent = `On Messenger, for “${q}”:`;
+      list.replaceChildren(...found.map((p) => el("li", { onclick: () => start(p) },
+        avatar(p.name, `f${p.fbid}`), el("span", {}, p.name))));
+      if (!found.length) list.append(el("li", { class: "hint" }, "Nobody found."));
+    } catch (err) { toast(err.message); } finally { button.disabled = false; }
+  });
   render("");
 }
 

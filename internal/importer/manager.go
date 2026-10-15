@@ -67,6 +67,13 @@ func IsUserError(err error) bool {
 	return errors.As(err, new(invalidExport))
 }
 
+// Chats lets the importer find people on Messenger and open chats with them, so history for a chat this server
+// hasn't seen yet can go into the real chat.
+type Chats interface {
+	SearchPeople(ctx context.Context, name string) ([]PersonOption, error)
+	StartChat(ctx context.Context, fbid string) (int64, error)
+}
+
 // Manager runs one import at a time. The upload survives restarts (it's resumed from the size on disk); the
 // analysis is redone on demand.
 type Manager struct {
@@ -74,6 +81,7 @@ type Manager struct {
 	st     *store.Store
 	fs     *files.Store
 	broker *events.Broker
+	chats  Chats
 	log    zerolog.Logger
 
 	mu     sync.Mutex
@@ -84,11 +92,11 @@ type uploadMeta struct {
 	Total int64 `json:"total"`
 }
 
-func NewManager(dir string, st *store.Store, fs *files.Store, broker *events.Broker, log zerolog.Logger) (*Manager, error) {
+func NewManager(dir string, st *store.Store, fs *files.Store, broker *events.Broker, chats Chats, log zerolog.Logger) (*Manager, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	m := &Manager{dir: dir, st: st, fs: fs, broker: broker, log: log, status: Status{State: StateIdle}}
+	m := &Manager{dir: dir, st: st, fs: fs, broker: broker, chats: chats, log: log, status: Status{State: StateIdle}}
 	var meta uploadMeta
 	if data, err := os.ReadFile(m.metaPath()); err == nil {
 		if err = json.Unmarshal(data, &meta); err != nil {
@@ -211,7 +219,44 @@ func (m *Manager) analyze(ctx context.Context) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	return makePlan(e, candidates), nil
+	plan := makePlan(e, candidates)
+	return plan, m.findPeople(ctx, &plan)
+}
+
+// findPeople looks up the other person of each DM that matched no conversation: among people this server knows,
+// else with Messenger's search. Only exact name matches count.
+func (m *Manager) findPeople(ctx context.Context, plan *Plan) error {
+	contacts, err := m.st.Contacts(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range plan.Threads {
+		tp := &plan.Threads[i]
+		if tp.MatchID != 0 || tp.Kind != string(store.KindDM) {
+			continue
+		}
+		want := normalizeName(tp.Others[0])
+		for _, c := range contacts {
+			if normalizeName(c.Name) == want {
+				tp.People = append(tp.People, PersonOption{FBID: c.FBID, Name: c.Name, Source: "contact"})
+			}
+		}
+		if len(tp.People) == 0 {
+			found, err := m.chats.SearchPeople(ctx, tp.Others[0])
+			if err != nil {
+				return fmt.Errorf("searching Messenger for %s: %w", tp.Others[0], err)
+			}
+			for _, p := range found {
+				if normalizeName(p.Name) == want {
+					tp.People = append(tp.People, p)
+				}
+			}
+		}
+		if len(tp.People) == 1 {
+			tp.Suggested = string(ActionStart)
+		}
+	}
+	return nil
 }
 
 // resolveSelf settles which participant is the owner: the one in every chat, or, if that's ambiguous (eg an
@@ -286,7 +331,7 @@ func (m *Manager) runImport(ctx context.Context, selections []Selection) (Counts
 	if err = m.resolveSelf(ctx, e); err != nil {
 		return Counts{}, err
 	}
-	r := &runner{e: e, st: m.st, fs: m.fs, progress: func(c Counts, touched []int64) {
+	r := &runner{chats: m.chats, e: e, st: m.st, fs: m.fs, progress: func(c Counts, touched []int64) {
 		m.mu.Lock()
 		m.status.Counts = c
 		m.broker.Publish("import", m.status)

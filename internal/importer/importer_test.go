@@ -53,7 +53,39 @@ func writeExport(t *testing.T, path string, threads map[string]exportThread, med
 	}
 }
 
+// fakeChats stands in for Messenger's search and chat creation.
+type fakeChats struct {
+	st      *store.Store
+	search  map[string][]PersonOption
+	started []string
+}
+
+func (c *fakeChats) SearchPeople(_ context.Context, name string) ([]PersonOption, error) {
+	return c.search[name], nil
+}
+
+// StartChat creates the DM the way the bridge would, as a live (not read-only) conversation.
+func (c *fakeChats) StartChat(ctx context.Context, fbid string) (int64, error) {
+	c.started = append(c.started, fbid)
+	var id int64
+	_, err := c.st.Tx(ctx, func(tx *store.Tx) error {
+		person, err := tx.Person(fbid)
+		if err != nil {
+			return err
+		}
+		if id, err = tx.UpsertConversation("!"+fbid+".100:fb.local", fbid, store.KindDM); err != nil {
+			return err
+		}
+		if _, err = tx.SetMembership(id, person, "join"); err != nil {
+			return err
+		}
+		return tx.SetConversationOtherPerson(id, person)
+	})
+	return id, err
+}
+
 type fixture struct {
+	chats   *fakeChats
 	t       *testing.T
 	ctx     context.Context
 	st      *store.Store
@@ -76,7 +108,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{t: t, ctx: context.Background(), st: st, fs: fs, dir: dir}
+	f := &fixture{t: t, ctx: context.Background(), st: st, fs: fs, dir: dir, chats: &fakeChats{st: st, search: map[string][]PersonOption{}}}
 	_, err = st.Tx(f.ctx, func(tx *store.Tx) error {
 		if err := tx.SetSelf("100"); err != nil {
 			return err
@@ -110,7 +142,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.mgr, err = NewManager(filepath.Join(dir, "imports"), st, fs, events.NewBroker(), zerolog.Nop())
+	f.mgr, err = NewManager(filepath.Join(dir, "imports"), st, fs, events.NewBroker(), f.chats, zerolog.Nop())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +322,7 @@ func TestImportRequiresLogin(t *testing.T) {
 	}
 	defer st.Close()
 	fs, _ := files.New(filepath.Join(dir, "files"))
-	mgr, err := NewManager(filepath.Join(dir, "imports"), st, fs, events.NewBroker(), zerolog.Nop())
+	mgr, err := NewManager(filepath.Join(dir, "imports"), st, fs, events.NewBroker(), &fakeChats{st: st}, zerolog.Nop())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,5 +455,75 @@ func TestUnrecognizedDataBlocksImport(t *testing.T) {
 	}
 	if s := f.mgr.Status(); s.State != StateDone || s.Counts.Imported != 2 {
 		t.Fatalf("unexpected result: %+v", s)
+	}
+}
+
+func TestUnmatchedDMsOpenTheRealChat(t *testing.T) {
+	f := newFixture(t)
+	// Carol is known from a group chat; Dana and the two Eves only through Messenger's search.
+	_, err := f.st.Tx(f.ctx, func(tx *store.Tx) error {
+		return tx.SetPersonName("300", "Carol Known")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.chats.search["Dana Found"] = []PersonOption{
+		{FBID: "400", Name: "Dana Found", Source: "search"}, {FBID: "401", Name: "Dana Foundling", Source: "search"},
+	}
+	f.chats.search["Eve Twice"] = []PersonOption{
+		{FBID: "500", Name: "Eve Twice", Source: "search"}, {FBID: "501", Name: "Eve Twice", Source: "search"},
+	}
+	dm := func(name string) exportThread {
+		return exportThread{
+			Participants: []string{name, "Pat Owner"}, ThreadName: name + "_0",
+			Messages: []exportMessage{{SenderName: name, Timestamp: 1_700_000_000_000, Type: "text", Text: "hello", Media: []exportMedia{}, Reactions: []exportReaction{}}},
+		}
+	}
+	zipPath := filepath.Join(f.dir, "export.zip")
+	writeExport(t, zipPath, map[string]exportThread{
+		"Carol Known_0.json": dm("Carol Known"), "Dana Found_1.json": dm("Dana Found"),
+		"Eve Twice_2.json": dm("Eve Twice"), "Fay Nobody_3.json": dm("Fay Nobody"),
+	}, nil)
+	status := f.upload(zipPath)
+	plans := map[string]ThreadPlan{}
+	for _, tp := range status.Plan.Threads {
+		plans[tp.Name] = tp
+	}
+	if p := plans["Carol Known"]; p.Suggested != "start" || len(p.People) != 1 || p.People[0].FBID != "300" || p.People[0].Source != "contact" {
+		t.Fatalf("Carol: %+v", p)
+	}
+	if p := plans["Dana Found"]; p.Suggested != "start" || len(p.People) != 1 || p.People[0].FBID != "400" {
+		t.Fatalf("Dana: only the exact name should count: %+v", p)
+	}
+	if p := plans["Eve Twice"]; p.Suggested != "" || len(p.People) != 2 {
+		t.Fatalf("Eve: two people with the name shouldn't be guessed between: %+v", p)
+	}
+	if p := plans["Fay Nobody"]; p.Suggested != "" || len(p.People) != 0 {
+		t.Fatalf("Fay: %+v", p)
+	}
+
+	status = f.runAndWait([]Selection{
+		{File: "Carol Known_0.json", Action: ActionStart, FBID: "300"},
+		{File: "Dana Found_1.json", Action: ActionStart, FBID: "400"},
+		{File: "Eve Twice_2.json", Action: ActionSkip},
+		{File: "Fay Nobody_3.json", Action: ActionSkip},
+	})
+	if status.State != StateDone || status.Counts.Imported != 2 {
+		t.Fatalf("unexpected result: %+v", status)
+	}
+	if len(f.chats.started) != 2 || f.chats.started[0] != "300" || f.chats.started[1] != "400" {
+		t.Fatalf("unexpected chats opened: %v", f.chats.started)
+	}
+	list, err := f.st.ListConversations(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range list {
+		if c.Name == "Carol Known" && (c.ReadOnly || c.Preview != "hello") {
+			t.Fatalf("Carol's history should be in the real, messageable chat: %+v", c)
+		}
+		if c.ReadOnly {
+			t.Fatalf("no history-only chat should have been made: %+v", c)
+		}
 	}
 }

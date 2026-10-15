@@ -18,6 +18,18 @@ type ThreadPlan struct {
 	// The proposed existing conversation, or 0 if none matched.
 	MatchID   int64  `json:"match_id"`
 	MatchName string `json:"match_name,omitempty"`
+	// For a DM with no conversation here yet: Messenger users with the other person's name, whose chat could be
+	// opened and imported into. Suggested is set when there's exactly one.
+	People    []PersonOption `json:"people"`
+	Suggested string         `json:"suggested,omitempty"`
+}
+
+// PersonOption is someone an unmatched DM could be with.
+type PersonOption struct {
+	FBID string `json:"fbid"`
+	Name string `json:"name"`
+	// "contact" if this server already knows them (eg from a group chat), "search" if found by Messenger's search.
+	Source string `json:"source"`
 }
 
 // Plan describes an uploaded export. Chats without messages are left out.
@@ -48,6 +60,7 @@ func makePlan(e *export, candidates []store.MatchCandidate) Plan {
 			Messages: len(t.Messages),
 			FirstAt:  t.Messages[0].Timestamp,
 			LastAt:   t.Messages[len(t.Messages)-1].Timestamp,
+			People:   []PersonOption{},
 		}
 		if t.isGroup(e.SelfName) {
 			tp.Kind = string(store.KindGroup)

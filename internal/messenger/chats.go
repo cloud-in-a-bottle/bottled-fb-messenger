@@ -37,3 +37,36 @@ func (s *Service) StartChat(ctx context.Context, fbid string) (int64, error) {
 	}
 	return s.store.ConversationByRoom(ctx, string(portal.MXID))
 }
+
+// FoundPerson is a Messenger user found by searching.
+type FoundPerson struct {
+	FBID string `json:"fbid"`
+	Name string `json:"name"`
+}
+
+// SearchPeople searches Messenger for people you can message, the way the messenger.com search box does.
+func (s *Service) SearchPeople(ctx context.Context, query string) ([]FoundPerson, error) {
+	login := s.currentLogin(ctx)
+	if login == nil {
+		return nil, ErrNotLoggedIn
+	}
+	api, ok := login.Client.(bridgev2.UserSearchingNetworkAPI)
+	if !ok {
+		return nil, errors.New("the connector can't search for people")
+	}
+	results, err := api.SearchUsers(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	found := []FoundPerson{}
+	for _, r := range results {
+		var name string
+		if r.UserInfo != nil && r.UserInfo.Name != nil {
+			name = *r.UserInfo.Name
+		} else if r.Ghost != nil {
+			name = r.Ghost.Name
+		}
+		found = append(found, FoundPerson{FBID: string(r.UserID), Name: name})
+	}
+	return found, nil
+}

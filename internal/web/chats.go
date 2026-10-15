@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	_ "golang.org/x/image/webp"
@@ -37,17 +38,26 @@ func (s *Server) conversations(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, list)
 }
 
+// newConversation opens the DM with a person: one this server knows (person_id), or one found by searching (fbid).
 func (s *Server) newConversation(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		PersonID int64 `json:"person_id"`
+		PersonID int64  `json:"person_id"`
+		FBID     string `json:"fbid"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	fbid, err := s.store.PersonFBID(r.Context(), req.PersonID)
-	if err != nil {
-		s.fail(w, r, err)
+	fbid := req.FBID
+	if fbid == "" {
+		var err error
+		if fbid, err = s.store.PersonFBID(r.Context(), req.PersonID); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
+	if !plainFBID.MatchString(fbid) {
+		s.fail(w, r, badRequest("not a Messenger user"))
 		return
 	}
 	conversationID, err := s.svc.StartChat(r.Context(), fbid)
@@ -59,6 +69,26 @@ func (s *Server) newConversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, idResponse{ID: conversationID})
+}
+
+// People imported by name only have IDs like "name:Alice"; only real Messenger IDs can be messaged.
+var plainFBID = regexp.MustCompile(`^[0-9]+$`)
+
+func (s *Server) searchPeople(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		s.fail(w, r, badRequest("q is required"))
+		return
+	}
+	found, err := s.svc.SearchPeople(r.Context(), q)
+	if errors.Is(err, messenger.ErrNotLoggedIn) {
+		err = badRequest(err.Error())
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, found)
 }
 
 func (s *Server) conversation(w http.ResponseWriter, r *http.Request) {

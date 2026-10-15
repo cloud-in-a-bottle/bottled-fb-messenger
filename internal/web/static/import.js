@@ -87,10 +87,16 @@ export function openImport(box, api, getConversations) {
     const conversations = getConversations().filter((c) => !c.read_only);
     const selects = new Map();
     const rows = plan.threads.map((t) => {
+      const people = t.people || [];
+      const ambiguous = people.length > 1;
       const select = el("select", {},
         t.match_id ? el("option", { value: `match:${t.match_id}` }, `→ ${t.match_name}`) : null,
-        el("option", { value: "new" }, "→ a new chat (history only)"),
-        el("option", { value: "skip" }, "Skip"),
+        people.map((p) => el("option", { value: `start:${p.fbid}`, selected: t.suggested === "start" },
+          `→ open the Messenger chat with ${p.name}`
+          + (p.source === "contact" ? " (from your group chats)" : " (found on Messenger)")
+          + (ambiguous ? ` · ID ${p.fbid}` : ""))),
+        el("option", { value: "skip", selected: !t.match_id && t.suggested !== "start" }, "Skip"),
+        el("option", { value: "new" }, "→ a separate read-only chat with just this history"),
         el("optgroup", { label: "Other chats" }, conversations
           .filter((c) => c.kind === t.kind && c.id !== t.match_id)
           .map((c) => el("option", { value: `match:${c.id}` }, `→ ${c.name}`))));
@@ -115,6 +121,7 @@ export function openImport(box, api, getConversations) {
       const selections = plan.threads.map((t) => {
         const v = selects.get(t.file).value;
         if (v.startsWith("match:")) return { file: t.file, action: "match", conversation_id: Number(v.slice(6)) };
+        if (v.startsWith("start:")) return { file: t.file, action: "start", fbid: v.slice(6) };
         return { file: t.file, action: v };
       });
       try {
@@ -126,8 +133,10 @@ export function openImport(box, api, getConversations) {
     show(
       el("p", {}, `${plan.threads.length} chats with messages, from your account “${plan.self_name}”.`
         + (plan.empty_threads ? ` ${plan.empty_threads} empty chats are left out.` : "")),
-      el("p", { class: "hint" }, "Chats are matched by name, since the export has no IDs. Check the matches; "
-        + "unmatched chats can go into a new chat that only holds the imported history."),
+      el("p", { class: "hint" }, "Chats are matched by name, since the export has no IDs, so check the matches. "
+        + "For a chat that isn't here yet, the importer looks the person up and can open your Messenger chat with them "
+        + "(this doesn't send them anything); where that's ambiguous or nobody was found, the chat is skipped unless you choose. "
+        + "Skipped chats can be imported later by importing the same export again."),
       el("table", { class: "import-plan" }, el("tbody", {}, rows)),
       warning,
       el("div", { class: "link-options" }, go,

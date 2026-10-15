@@ -68,6 +68,7 @@ func New(cfg config.Config, svc *messenger.Service, st *store.Store, fs *files.S
 	mux.HandleFunc("GET /api/files/{sha}", s.file)
 	mux.HandleFunc("GET /api/search", s.search)
 	mux.HandleFunc("GET /api/contacts", s.contacts)
+	mux.HandleFunc("GET /api/people/search", s.searchPeople)
 	mux.HandleFunc("GET /api/storage", s.storage)
 	mux.HandleFunc("GET /api/import", s.importStatus)
 	mux.HandleFunc("POST /api/import", s.importStart)

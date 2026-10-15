@@ -50,7 +50,7 @@ func run(log zerolog.Logger) error {
 		return err
 	}
 
-	imports, err := importer.NewManager(cfg.ImportsDir(), st, fs, broker, log.With().Str("component", "import").Logger())
+	imports, err := importer.NewManager(cfg.ImportsDir(), st, fs, broker, importChats{svc}, log.With().Str("component", "import").Logger())
 	if err != nil {
 		return err
 	}
@@ -86,4 +86,25 @@ func run(log zerolog.Logger) error {
 		return nil
 	}
 	return err
+}
+
+// importChats lets the importer search Messenger and open chats through the service.
+type importChats struct {
+	svc *messenger.Service
+}
+
+func (c importChats) SearchPeople(ctx context.Context, name string) ([]importer.PersonOption, error) {
+	found, err := c.svc.SearchPeople(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]importer.PersonOption, len(found))
+	for i, p := range found {
+		out[i] = importer.PersonOption{FBID: p.FBID, Name: p.Name, Source: "search"}
+	}
+	return out, nil
+}
+
+func (c importChats) StartChat(ctx context.Context, fbid string) (int64, error) {
+	return c.svc.StartChat(ctx, fbid)
 }

@@ -130,8 +130,11 @@
         <header class="bar"><strong class="title">New chat</strong>
           <button class="icon" data-action="close" aria-label="Close">✕</button></header>
         <div class="modal-body">
-          <p class="hint">People you share a chat with on Messenger.</p>
-          <input type="search" id="contact-filter" placeholder="Filter contacts">
+          <form id="people-search" class="inline">
+            <input type="search" id="contact-filter" placeholder="Name" autocomplete="off">
+            <button type="submit">Search Messenger</button>
+          </form>
+          <p class="hint" id="contacts-label">People from your chats here. To find anyone else, search Messenger.</p>
           <ul class="contacts" id="contacts"></ul>
         </div>
       </div>
