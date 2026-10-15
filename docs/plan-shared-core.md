@@ -3,18 +3,13 @@
 Status: agreed with the user (option "2": a shared Go module in its own repo, plus a thin app repo per network).
 Written at the end of the session that built bottled-fb-messenger; meant to be executed by a fresh agent.
 
-## Before starting: ask the user
+## Decisions (asked 2026-10-15)
 
-1. **Repos:** personal GitHub account `zplizzi` (gh is authenticated as it) or the `cloud-in-a-bottle` org? Private
-   or public? bottled-fb-messenger lives in the org. Suggested names: `bottled-bridge-core`, `bottled-whatsapp`,
-   `bottled-instagram`.
-2. **Deploying:** may new apps be deployed to the `host.zackpolizzi.com` instance (the only one in
-   `oh instance list`)? Redeploying `fb-messenger` restarts the user's live Messenger session, so only do that with
-   an explicit OK.
-3. **WhatsApp history:** request full history from the phone at link time (WhatsApp's own mechanism, one-shot), or
-   recent only?
-4. **Exports to import:** ask for a sample WhatsApp "Export chat" zip and an Instagram "Download your information"
-   export, as was done for Messenger. Build importers against real samples, never guessed formats.
+1. **Repos:** `cloud-in-a-bottle` org, private: `bottled-bridge-core`, `bottled-whatsapp`, `bottled-instagram`.
+2. **Deploying:** none. Build and test everything locally only; the user deploys.
+3. **WhatsApp history:** request full history from the phone at link time.
+4. **Importers:** none for WhatsApp or Instagram for now. WhatsApp history comes from the linked-device history
+   sync; Instagram isn't end-to-end encrypted, so its history can be loaded from the network on demand.
 
 ## Phase 1: `bottled-bridge-core` (new repo, Go module)
 

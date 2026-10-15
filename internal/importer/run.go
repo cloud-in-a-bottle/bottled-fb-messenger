@@ -18,8 +18,8 @@ import (
 
 	_ "golang.org/x/image/webp"
 
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/files"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/store"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/files"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/store"
 )
 
 // Messages from the encrypted protocol have second-precision timestamps where the export has milliseconds.
@@ -29,7 +29,7 @@ type Action string
 
 const (
 	ActionMatch Action = "match"
-	// Open the Messenger chat with a person (Selection.FBID) and import into it.
+	// Open the Messenger chat with a person (Selection.RemoteID) and import into it.
 	ActionStart Action = "start"
 	ActionNew   Action = "new"
 	ActionSkip  Action = "skip"
@@ -40,7 +40,7 @@ type Selection struct {
 	File           string `json:"file"`
 	Action         Action `json:"action"`
 	ConversationID int64  `json:"conversation_id"`
-	FBID           string `json:"fbid"`
+	RemoteID       string `json:"remote_id"`
 }
 
 // Counts are an import's running totals.
@@ -91,7 +91,7 @@ func (r *runner) run(ctx context.Context, selections []Selection) error {
 		if s.Action != ActionMatch && s.Action != ActionNew && s.Action != ActionStart {
 			return invalidExport{fmt.Errorf("unknown action %q", s.Action)}
 		}
-		if s.Action == ActionStart && s.FBID == "" {
+		if s.Action == ActionStart && s.RemoteID == "" {
 			return invalidExport{fmt.Errorf("no person to open a chat with for %q", s.File)}
 		}
 		todo = append(todo, s)
@@ -115,7 +115,7 @@ func (r *runner) importThread(ctx context.Context, t thread, s Selection) error 
 	r.people = make(map[string]int64)
 	if s.Action == ActionStart {
 		var err error
-		if conversationID, err = r.chats.StartChat(ctx, s.FBID); err != nil {
+		if conversationID, err = r.chats.StartChat(ctx, s.RemoteID); err != nil {
 			return fmt.Errorf("opening the Messenger chat: %w", err)
 		}
 	}

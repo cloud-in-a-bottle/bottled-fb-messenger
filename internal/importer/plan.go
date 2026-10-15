@@ -3,7 +3,7 @@ package importer
 import (
 	"strings"
 
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/store"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/store"
 )
 
 // ThreadPlan is one chat in the export and where it's proposed to go.
@@ -20,15 +20,15 @@ type ThreadPlan struct {
 	MatchName string `json:"match_name,omitempty"`
 	// For a DM with no conversation here yet: Messenger users with the other person's name, whose chat could be
 	// opened and imported into. Suggested is set when there's exactly one.
-	People        []PersonOption `json:"people"`
-	Suggested     string         `json:"suggested,omitempty"`
-	SuggestedFBID string         `json:"suggested_fbid,omitempty"`
+	People            []PersonOption `json:"people"`
+	Suggested         string         `json:"suggested,omitempty"`
+	SuggestedRemoteID string         `json:"suggested_remote_id,omitempty"`
 }
 
 // PersonOption is someone an unmatched DM could be with.
 type PersonOption struct {
-	FBID string `json:"fbid"`
-	Name string `json:"name"`
+	RemoteID string `json:"remote_id"`
+	Name     string `json:"name"`
 	// "contact" if this server already knows them (eg from a group chat), "search" if found by Messenger's search.
 	Source string `json:"source"`
 	// From the search: whether you already have a chat with them, whether Messenger counts them as connected to

@@ -4,4 +4,4 @@
 - prefer many small code files, well organized in packages, than fewer long files.
 - comments should line-wrap at 119 chars.
 - don't use `any` or similar lazy typing unless there's truly no better way (eg where a library's interface demands it).
-- keep everything that knows about Matrix/bridgev2 event shapes in `internal/localmx` (incoming) and `internal/messenger` (outgoing); the store and web packages deal in plain rows.
+- keep everything that knows about Matrix/bridgev2 event shapes in the core's `localmx` (incoming) and `bridge` (outgoing) packages; the store and web packages deal in plain rows.

@@ -13,13 +13,16 @@ import (
 	"github.com/rs/zerolog"
 	zlog "github.com/rs/zerolog/log"
 
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/config"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/events"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/files"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/bridge"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/config"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/events"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/files"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/store"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/web"
+
 	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/importer"
 	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/messenger"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/store"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/web"
+	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/static"
 )
 
 const listenAddr = ":8080"
@@ -52,21 +55,32 @@ func run(log zerolog.Logger) error {
 		return err
 	}
 	broker := events.NewBroker()
-	svc, err := messenger.New(cfg.BridgeDBPath, st, fs, broker, log)
+	opts, err := messenger.Options()
 	if err != nil {
 		return err
 	}
-
+	svc, err := bridge.New(opts, cfg.BridgeDBPath, st, fs, broker, log)
+	if err != nil {
+		return err
+	}
+	handler, err := web.New(web.Options{
+		Config: cfg, Service: svc, Store: st, Files: fs, Broker: broker, Branding: messenger.Branding, Static: static.FS,
+		Log: log,
+	})
+	if err != nil {
+		return err
+	}
 	imports, err := importer.NewManager(cfg.ImportsDir(), st, fs, broker, importChats{svc}, log.With().Str("component", "import").Logger())
 	if err != nil {
 		return err
 	}
+	imports.Routes(handler)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	srv := &http.Server{
 		Addr:    listenAddr,
-		Handler: web.New(cfg, svc, st, fs, broker, imports, log),
+		Handler: handler,
 		// Ends open event streams on shutdown.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
@@ -97,7 +111,7 @@ func run(log zerolog.Logger) error {
 
 // importChats lets the importer search Messenger and open chats through the service.
 type importChats struct {
-	svc *messenger.Service
+	svc *bridge.Service
 }
 
 func (c importChats) SearchPeople(ctx context.Context, name string) ([]importer.PersonOption, error) {
@@ -107,11 +121,11 @@ func (c importChats) SearchPeople(ctx context.Context, name string) ([]importer.
 	}
 	out := make([]importer.PersonOption, len(found))
 	for i, p := range found {
-		out[i] = importer.PersonOption{FBID: p.FBID, Name: p.Name, Source: "search", HasChat: p.HasChat, IsContact: p.IsContact, Context: p.Context}
+		out[i] = importer.PersonOption{RemoteID: p.RemoteID, Name: p.Name, Source: "search", HasChat: p.HasChat, IsContact: p.IsContact, Context: p.Context}
 	}
 	return out, nil
 }
 
-func (c importChats) StartChat(ctx context.Context, fbid string) (int64, error) {
-	return c.svc.StartChat(ctx, fbid)
+func (c importChats) StartChat(ctx context.Context, remoteID string) (int64, error) {
+	return c.svc.StartChat(ctx, remoteID)
 }

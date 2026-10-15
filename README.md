@@ -15,8 +15,8 @@ on your server, and puts a web chat UI on top.
 2. **History.** To keep this server's traffic like someone using Messenger normally, it syncs only the first few
    pages of your chat list (slowly), and each chat brings its last ~20 messages when it first appears here; after
    downtime, up to 200 missed messages per chat are caught up. Older chats appear when there's new activity in them,
-   or when you open them with *New chat*. Older history isn't fetched (`Queue.Enabled` in
-   `internal/messenger/service.go` would turn that on: 100 messages per chat every 20 seconds, all the way back).
+   or when you open them with *New chat*. Older history isn't fetched (`Queue.Enabled` in the core's
+   `bridge.DefaultConfig` would turn that on: 100 messages per chat every 20 seconds, all the way back).
 3. **Start a chat.** *New chat* lists people from your chats here, and can search Messenger for anyone else.
    Encrypted one-to-one chats with no recent activity may not be in the list until you open them this way.
 4. **Import encrypted chat history (optional).** End-to-end encrypted chats (most one-to-one chats now) only get
@@ -43,23 +43,18 @@ in again; the stored chats are kept and carry on once you're back in.
 mautrix-meta is a Matrix bridge, built on [mautrix-go's bridgev2](https://pkg.go.dev/maunium.net/go/mautrix/bridgev2)
 framework. A bridgev2 bridge is split in two: a *network connector* that speaks the remote protocol (here
 mautrix-meta's `MetaConnector`, used unmodified as a library), and a *Matrix connector* that normally talks to a
-homeserver. This app replaces the second half:
+homeserver. [bottled-bridge-core](https://github.com/cloud-in-a-bottle/bottled-bridge-core), shared with the
+WhatsApp and Instagram apps, replaces the second half with a local message store, and has the bridge service and the
+web UI; see its README. This repo has what's specific to Messenger:
 
-- `internal/localmx/` implements bridgev2's `MatrixConnector` without Matrix. Where the bridge would create a room,
-  set its name or members, send a message, react, redact, or batch-send history to a homeserver, this writes to the
-  message store instead. Rooms are conversations, ghost users are people, the bridge's single user is you (and your
-  "double puppet", for things you do on other devices), and uploaded media goes into a content-addressed file store.
-  Event IDs for messages are derived from Meta's message IDs, so a message delivered twice (live and by backfill, or
-  again after a restart) is stored once.
-- `internal/store/` is the message store (`schema.sql`), modelled on bottled-signal-client's: people,
-  conversations, messages (with their parts, edits, reactions and read receipts), attachments, full-text search,
-  and a raw copy of every event as the bridge delivered it.
-- `internal/messenger/` sets up the bridge (config in `service.go`), drives logins, and turns UI actions into the
-  Matrix-shaped events the bridge expects from a client.
+- `internal/messenger/`: the connector and its settings (`connector.go`), the people search (`search.go`, which
+  sends Messenger's search requests itself because the connector's own search drops people you already chat with),
+  and the UI's branding and help texts (`branding.go`).
 - `internal/importer/` imports the secure storage export. The zip is uploaded in 8MB chunks (the OpenHost router
-  buffers request bodies in memory) to the temp dir, resumably, and deleted once imported.
-- `internal/web/` is the HTTP API and the UI (plain JS modules embedded in the binary, no build step), with live
-  updates over SSE (`/api/events`).
+  buffers request bodies in memory) to the temp dir, resumably, and deleted once imported. Its settings section is
+  `internal/static/import.js`.
+- `core/` is a copy of bottled-bridge-core at the commit in `core/COMMIT`, which `go.mod` uses in place of the
+  module: the core's repo is private, and the container build can't download it. `just sync-core <ref>` updates it.
 
 Everything bridgev2 and mautrix-meta keep for themselves (the Messenger session, end-to-end encryption keys for the
 encrypted chats, which go over a WhatsApp-based protocol, ID mappings, the backfill queue) is in the separate
@@ -95,10 +90,13 @@ just check   # gofmt, go vet, ruff
 
 Go builds need `-tags sqlite_fts5` (FTS5 for search); the justfile sets `GOFLAGS` for that.
 
-`internal/messenger/bridge_test.go` runs the real bridgev2 portal logic and the local connector against a fake
-network connector, covering incoming messages, your own messages from other devices, reactions, edits, read
-receipts, unsending, group membership, history backfill, and sending (including failures and retries).
-`tests/test_app.py` uses the OpenHost test harness and needs podman.
+The core's own tests run the real bridgev2 portal logic and the local connector against a fake network connector
+(incoming messages, your own messages from other devices, reactions, edits, read receipts, unsending, group
+membership, history backfill, and sending, including failures and retries). `tests/test_app.py` uses the OpenHost
+test harness and needs podman.
+
+To change the core alongside this app, check out bottled-bridge-core next to it, point `go.mod`'s replace at that
+checkout while you work, push the core, then `just sync-core <commit>` and restore the replace before committing.
 
 ## license
 

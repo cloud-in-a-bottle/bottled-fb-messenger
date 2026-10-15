@@ -11,9 +11,9 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/events"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/files"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/store"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/events"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/files"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/store"
 )
 
 // A tiny valid GIF.
@@ -65,15 +65,15 @@ func (c *fakeChats) SearchPeople(_ context.Context, name string) ([]PersonOption
 }
 
 // StartChat creates the DM the way the bridge would, as a live (not read-only) conversation.
-func (c *fakeChats) StartChat(ctx context.Context, fbid string) (int64, error) {
-	c.started = append(c.started, fbid)
+func (c *fakeChats) StartChat(ctx context.Context, remoteID string) (int64, error) {
+	c.started = append(c.started, remoteID)
 	var id int64
 	_, err := c.st.Tx(ctx, func(tx *store.Tx) error {
-		person, err := tx.Person(fbid)
+		person, err := tx.Person(remoteID)
 		if err != nil {
 			return err
 		}
-		if id, err = tx.UpsertConversation("!"+fbid+".100:fb.local", fbid, store.KindDM); err != nil {
+		if id, err = tx.UpsertConversation("!"+remoteID+".100:fb.local", remoteID, store.KindDM); err != nil {
 			return err
 		}
 		if _, err = tx.SetMembership(id, person, "join"); err != nil {
@@ -470,12 +470,12 @@ func TestUnmatchedDMsOpenTheRealChat(t *testing.T) {
 	// As Messenger's search returns them: your existing chat with Dana, plus strangers with the same or a similar
 	// name; and for Eve, only strangers.
 	f.chats.search["Dana Found"] = []PersonOption{
-		{FBID: "400", Name: "Dana Found", Source: "search", HasChat: true, IsContact: true},
-		{FBID: "402", Name: "Dana Found", Source: "search", Context: "Lives in Springfield"},
-		{FBID: "401", Name: "Dana Foundling", Source: "search"},
+		{RemoteID: "400", Name: "Dana Found", Source: "search", HasChat: true, IsContact: true},
+		{RemoteID: "402", Name: "Dana Found", Source: "search", Context: "Lives in Springfield"},
+		{RemoteID: "401", Name: "Dana Foundling", Source: "search"},
 	}
 	f.chats.search["Eve Twice"] = []PersonOption{
-		{FBID: "500", Name: "Eve Twice", Source: "search"}, {FBID: "501", Name: "Eve Twice", Source: "search"},
+		{RemoteID: "500", Name: "Eve Twice", Source: "search"}, {RemoteID: "501", Name: "Eve Twice", Source: "search"},
 	}
 	dm := func(name string) exportThread {
 		return exportThread{
@@ -493,10 +493,10 @@ func TestUnmatchedDMsOpenTheRealChat(t *testing.T) {
 	for _, tp := range status.Plan.Threads {
 		plans[tp.Name] = tp
 	}
-	if p := plans["Carol Known"]; p.Suggested != "start" || p.SuggestedFBID != "300" || len(p.People) != 1 || p.People[0].Source != "contact" {
+	if p := plans["Carol Known"]; p.Suggested != "start" || p.SuggestedRemoteID != "300" || len(p.People) != 1 || p.People[0].Source != "contact" {
 		t.Fatalf("Carol: %+v", p)
 	}
-	if p := plans["Dana Found"]; p.Suggested != "start" || p.SuggestedFBID != "400" || len(p.People) != 2 {
+	if p := plans["Dana Found"]; p.Suggested != "start" || p.SuggestedRemoteID != "400" || len(p.People) != 2 {
 		t.Fatalf("Dana: the existing chat should be suggested over a same-name stranger: %+v", p)
 	}
 	if p := plans["Eve Twice"]; p.Suggested != "" || len(p.People) != 2 {
@@ -507,8 +507,8 @@ func TestUnmatchedDMsOpenTheRealChat(t *testing.T) {
 	}
 
 	status = f.runAndWait([]Selection{
-		{File: "Carol Known_0.json", Action: ActionStart, FBID: "300"},
-		{File: "Dana Found_1.json", Action: ActionStart, FBID: "400"},
+		{File: "Carol Known_0.json", Action: ActionStart, RemoteID: "300"},
+		{File: "Dana Found_1.json", Action: ActionStart, RemoteID: "400"},
 		{File: "Eve Twice_2.json", Action: ActionSkip},
 		{File: "Fay Nobody_3.json", Action: ActionSkip},
 	})

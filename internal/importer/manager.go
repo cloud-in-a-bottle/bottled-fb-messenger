@@ -12,9 +12,9 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/events"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/files"
-	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/store"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/events"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/files"
+	"github.com/cloud-in-a-bottle/bottled-bridge-core/store"
 )
 
 // The OpenHost router buffers each request body in memory, so uploads come in chunks of at most this size.
@@ -71,7 +71,7 @@ func IsUserError(err error) bool {
 // hasn't seen yet can go into the real chat.
 type Chats interface {
 	SearchPeople(ctx context.Context, name string) ([]PersonOption, error)
-	StartChat(ctx context.Context, fbid string) (int64, error)
+	StartChat(ctx context.Context, remoteID string) (int64, error)
 }
 
 // Manager runs one import at a time. The upload survives restarts (it's resumed from the size on disk); the
@@ -238,7 +238,7 @@ func (m *Manager) findPeople(ctx context.Context, plan *Plan) error {
 		want := normalizeName(tp.Others[0])
 		for _, c := range contacts {
 			if normalizeName(c.Name) == want {
-				tp.People = append(tp.People, PersonOption{FBID: c.FBID, Name: c.Name, Source: "contact"})
+				tp.People = append(tp.People, PersonOption{RemoteID: c.RemoteID, Name: c.Name, Source: "contact"})
 			}
 		}
 		if len(tp.People) == 0 {
@@ -262,7 +262,7 @@ func (m *Manager) findPeople(ctx context.Context, plan *Plan) error {
 		}
 		if len(known) == 1 {
 			tp.Suggested = string(ActionStart)
-			tp.SuggestedFBID = known[0].FBID
+			tp.SuggestedRemoteID = known[0].RemoteID
 		}
 	}
 	return nil
