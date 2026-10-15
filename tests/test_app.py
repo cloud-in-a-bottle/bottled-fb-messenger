@@ -19,7 +19,8 @@ def test_state_before_login(stack: OpenhostStack) -> None:
 
 def test_api_requires_owner_login(stack: OpenhostStack) -> None:
     response = httpx.get(f"{stack.url}/api/conversations", follow_redirects=False)
-    assert response.status_code in (302, 303, 307, 401, 403)
+    # The router answers unauthenticated requests to an app with no public paths as if it didn't exist.
+    assert response.status_code == 404
 
 
 def test_cookie_login_step_renders(stack: OpenhostStack, page: Page) -> None:
