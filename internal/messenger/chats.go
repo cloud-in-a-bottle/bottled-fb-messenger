@@ -4,6 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
+
+	"go.mau.fi/mautrix-meta/pkg/connector"
+	"go.mau.fi/mautrix-meta/pkg/messagix/socket"
+	"go.mau.fi/mautrix-meta/pkg/messagix/table"
 
 	"maunium.net/go/mautrix/bridgev2"
 )
@@ -42,31 +48,60 @@ func (s *Service) StartChat(ctx context.Context, fbid string) (int64, error) {
 type FoundPerson struct {
 	FBID string `json:"fbid"`
 	Name string `json:"name"`
+	// Messenger counts them as a contact (a friend, or someone you've chatted with), not just anyone on Facebook.
+	IsContact bool `json:"is_contact"`
+	// What Messenger shows under the name, eg "Friends on Facebook" or "Lives in Boston".
+	Context string `json:"context,omitempty"`
 }
 
-// SearchPeople searches Messenger for people you can message, the way the messenger.com search box does.
+// SearchPeople searches Messenger for people you can message, sending the same requests as the messenger.com search
+// box. (The connector's own search drops whether a result is a contact, which is what tells same-name people apart.)
 func (s *Service) SearchPeople(ctx context.Context, query string) ([]FoundPerson, error) {
 	login := s.currentLogin(ctx)
 	if login == nil {
 		return nil, ErrNotLoggedIn
 	}
-	api, ok := login.Client.(bridgev2.UserSearchingNetworkAPI)
-	if !ok {
-		return nil, errors.New("the connector can't search for people")
+	client := login.Client.(*connector.MetaClient).Client
+	if client == nil {
+		return nil, ErrNotLoggedIn
 	}
-	results, err := api.SearchUsers(ctx, query)
+	task := &socket.SearchUserTask{
+		Query: query,
+		SupportedTypes: []table.SearchType{
+			table.SearchTypeContact, table.SearchTypeGroup, table.SearchTypePage, table.SearchTypeNonContact,
+			table.SearchTypeIGContactFollowing, table.SearchTypeIGContactNonFollowing,
+			table.SearchTypeIGNonContactFollowing, table.SearchTypeIGNonContactNonFollowing,
+			table.SearchTypeCommunityMessagingThread,
+		},
+		SurfaceType: 5,
+	}
+	secondary := *task
+	secondary.Secondary = true
+	go func() {
+		// The web client sends this alongside; its response has nothing we need.
+		if _, err := client.ExecuteTasks(context.WithoutCancel(ctx), &secondary); err != nil {
+			s.log.Debug().Err(err).Msg("Secondary search request failed")
+		}
+	}()
+	resp, err := client.ExecuteTasks(ctx, task)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("searching Messenger: %w", err)
 	}
 	found := []FoundPerson{}
-	for _, r := range results {
-		var name string
-		if r.UserInfo != nil && r.UserInfo.Name != nil {
-			name = *r.UserInfo.Name
-		} else if r.Ghost != nil {
-			name = r.Ghost.Name
+	for _, r := range resp.LSInsertSearchResult {
+		if !r.ThreadType.IsOneToOne() || !r.CanViewerMessage || r.GetFBID() == 0 {
+			continue
 		}
-		found = append(found, FoundPerson{FBID: string(r.UserID), Name: name})
+		line := r.ContextLine
+		if r.SecondaryContextLine != "" {
+			line = strings.TrimSpace(line + " · " + r.SecondaryContextLine)
+		}
+		found = append(found, FoundPerson{
+			FBID:      strconv.FormatInt(r.GetFBID(), 10),
+			Name:      r.DisplayName,
+			IsContact: r.Type_ == table.SearchTypeContact && !r.IsViewerUnconnected,
+			Context:   strings.Trim(line, " ·"),
+		})
 	}
 	return found, nil
 }

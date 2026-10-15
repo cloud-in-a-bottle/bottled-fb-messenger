@@ -30,6 +30,10 @@ type PersonOption struct {
 	Name string `json:"name"`
 	// "contact" if this server already knows them (eg from a group chat), "search" if found by Messenger's search.
 	Source string `json:"source"`
+	// From the search: whether Messenger counts them as a contact (vs anyone on Facebook), and the line it shows
+	// under their name.
+	IsContact bool   `json:"is_contact"`
+	Context   string `json:"context,omitempty"`
 }
 
 // Plan describes an uploaded export. Chats without messages are left out.

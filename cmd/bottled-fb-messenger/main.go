@@ -107,7 +107,7 @@ func (c importChats) SearchPeople(ctx context.Context, name string) ([]importer.
 	}
 	out := make([]importer.PersonOption, len(found))
 	for i, p := range found {
-		out[i] = importer.PersonOption{FBID: p.FBID, Name: p.Name, Source: "search"}
+		out[i] = importer.PersonOption{FBID: p.FBID, Name: p.Name, Source: "search", IsContact: p.IsContact, Context: p.Context}
 	}
 	return out, nil
 }
