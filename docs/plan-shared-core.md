@@ -13,16 +13,14 @@ Written at the end of the session that built bottled-fb-messenger; meant to be e
 
 ## Status (2026-10-15, end of the overnight session)
 
-All four phases are built and tested locally; nothing is deployed. Repos (private, cloud-in-a-bottle):
-bottled-bridge-core (main), bottled-whatsapp (main), bottled-instagram (main), and this repo's `shared-core` branch
-(not merged: merging and redeploying `fb-messenger` restarts the live Messenger session).
+All four phases are built, merged and deployed. Repos (cloud-in-a-bottle): bottled-bridge-core (public),
+bottled-whatsapp and bottled-instagram (private); this repo's `shared-core` branch is merged into main.
 
 Where the build differs from the plan below:
 
-- **Core as a copy, not a module download.** OpenHost builds have no GitHub credentials, so a private module can't be
-  fetched in the Dockerfile. Each app has `core/` (a copy of a pushed core commit, recorded in `core/COMMIT`) and a
-  `replace` to it; `just sync-core <ref>` refreshes both. If the core repo is made public, drop `core/` and the
-  replace: go.mod already requires the matching pseudo-version.
+- **Core repo is public.** OpenHost builds have no GitHub credentials, so the Dockerfile can't fetch a private
+  module. At first each app carried a copy of the core; the core repo was then made public and the apps depend on it
+  as an ordinary module (`just update-core <ref>`).
 - **Importer stays in this app.** With no WhatsApp/Instagram importers planned, the importer isn't split into a
   framework. Instead the core's web server takes app routes (`Server.Handle`) and settings sections
   (`Branding.Extensions`, a JS module), and the store keeps the generic import helpers.

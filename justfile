@@ -35,24 +35,10 @@ check:
     uv run ruff check --fix .
     uv run ruff format .
 
-# Replace core/ with bottled-bridge-core at ref (a commit, branch or tag; it must be pushed). The core repo is private
-# and the container build has no GitHub credentials, so the app carries a copy rather than downloading the module.
-sync-core ref="main":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    git clone -q https://github.com/cloud-in-a-bottle/bottled-bridge-core "$tmp/repo"
-    git -C "$tmp/repo" checkout -q "{{ref}}"
-    rm -rf core
-    mkdir core
-    git -C "$tmp/repo" archive HEAD | tar -x -C core
-    git -C "$tmp/repo" rev-parse HEAD > core/COMMIT
-    # The version go.mod requires, as `go get` would name the commit, so dropping the replace later is a one-line change.
-    ts=$(TZ=UTC git -C "$tmp/repo" log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S)
-    go mod edit -require="github.com/cloud-in-a-bottle/bottled-bridge-core@v0.0.0-$ts-$(cut -c1-12 core/COMMIT)"
+# Move to bottled-bridge-core at ref (a commit, branch or tag; it must be pushed).
+update-core ref="main":
+    go get github.com/cloud-in-a-bottle/bottled-bridge-core@{{ref}}
     go mod tidy
-    echo "core/ is bottled-bridge-core $(cat core/COMMIT)"
 
 # Build the container image.
 build:

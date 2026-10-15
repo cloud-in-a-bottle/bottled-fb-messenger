@@ -53,8 +53,7 @@ web UI; see its README. This repo has what's specific to Messenger:
 - `internal/importer/` imports the secure storage export. The zip is uploaded in 8MB chunks (the OpenHost router
   buffers request bodies in memory) to the temp dir, resumably, and deleted once imported. Its settings section is
   `internal/static/import.js`.
-- `core/` is a copy of bottled-bridge-core at the commit in `core/COMMIT`, which `go.mod` uses in place of the
-  module: the core's repo is private, and the container build can't download it. `just sync-core <ref>` updates it.
+- bottled-bridge-core is an ordinary Go module dependency; `just update-core <ref>` moves to a pushed commit.
 
 Everything bridgev2 and mautrix-meta keep for themselves (the Messenger session, end-to-end encryption keys for the
 encrypted chats, which go over a WhatsApp-based protocol, ID mappings, the backfill queue) is in the separate
@@ -95,8 +94,8 @@ The core's own tests run the real bridgev2 portal logic and the local connector 
 membership, history backfill, and sending, including failures and retries). `tests/test_app.py` uses the OpenHost
 test harness and needs podman.
 
-To change the core alongside this app, check out bottled-bridge-core next to it, point `go.mod`'s replace at that
-checkout while you work, push the core, then `just sync-core <commit>` and restore the replace before committing.
+To change the core alongside this app, check out bottled-bridge-core next to it, add a `replace` in `go.mod` pointing at
+that checkout while you work, push the core, then `just update-core <commit>` and drop the replace before committing.
 
 ## license
 

@@ -4,8 +4,6 @@ WORKDIR /src
 # The module and build caches persist between builds on the same host (podman keeps cache mounts), so a change to
 # this app's code only recompiles its own packages, not mautrix-meta, whatsmeow and cgo sqlite.
 COPY go.mod go.sum ./
-# bottled-bridge-core, which go.mod replaces with this copy.
-COPY core/ core/
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/

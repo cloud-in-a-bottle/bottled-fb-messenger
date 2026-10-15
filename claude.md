@@ -6,9 +6,8 @@
 - the app serves on port 8080 and exposes a `/health` endpoint. see "deploying & debugging on openhost" below.
 - tests use the OpenHost test harness (the `openhost[test-harness]` package, imported as `openhost_test_harness`): each run builds the Dockerfile, runs the app under podman per `openhost.toml`, and fronts it with the real OpenHost router. so `uv run pytest` requires podman running on the host. `stack.url` goes through the router and requires owner auth (use `stack.owner_session` for requests, or `stack.playwright_login(page)` for browser tests); `stack.app_url` hits the container directly.
 - most of the code is in bottled-bridge-core (github.com/cloud-in-a-bottle/bottled-bridge-core), shared with
-  bottled-whatsapp and bottled-instagram. `core/` is a copy of it (the repo is private; the container build can't
-  download it), refreshed with `just sync-core <ref>` from a pushed commit. don't edit `core/` here: change the core
-  repo, push, and sync.
+  bottled-whatsapp and bottled-instagram. it's an ordinary module dependency: change the
+  core repo, push, then `just update-core <ref>` here.
 - mautrix-meta's go.mod has a `replace` for `github.com/imroc/req/v3`, which go doesn't inherit from dependencies. when bumping mautrix-meta, copy its current replace line into our go.mod.
 
 ## deploying & debugging on openhost
