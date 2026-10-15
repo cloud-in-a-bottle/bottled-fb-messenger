@@ -10,7 +10,7 @@ replace github.com/imroc/req/v3 => github.com/beeper/req/v3 v3.0.0-2026092513571
 replace github.com/cloud-in-a-bottle/bottled-bridge-core => ./core
 
 require (
-	github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015065915-dd7c1691ec88
+	github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015070735-f810a24e5882
 	github.com/rs/zerolog v1.35.1
 	go.mau.fi/mautrix-meta v0.2609.0
 	golang.org/x/image v0.47.0
