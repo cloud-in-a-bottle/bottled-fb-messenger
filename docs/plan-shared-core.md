@@ -11,6 +11,31 @@ Written at the end of the session that built bottled-fb-messenger; meant to be e
 4. **Importers:** none for WhatsApp or Instagram for now. WhatsApp history comes from the linked-device history
    sync; Instagram isn't end-to-end encrypted, so its history can be loaded from the network on demand.
 
+## Status (2026-10-15, end of the overnight session)
+
+All four phases are built and tested locally; nothing is deployed. Repos (private, cloud-in-a-bottle):
+bottled-bridge-core (main), bottled-whatsapp (main), bottled-instagram (main), and this repo's `shared-core` branch
+(not merged: merging and redeploying `fb-messenger` restarts the live Messenger session).
+
+Where the build differs from the plan below:
+
+- **Core as a copy, not a module download.** OpenHost builds have no GitHub credentials, so a private module can't be
+  fetched in the Dockerfile. Each app has `core/` (a copy of a pushed core commit, recorded in `core/COMMIT`) and a
+  `replace` to it; `just sync-core <ref>` refreshes both. If the core repo is made public, drop `core/` and the
+  replace: go.mod already requires the matching pseudo-version.
+- **Importer stays in this app.** With no WhatsApp/Instagram importers planned, the importer isn't split into a
+  framework. Instead the core's web server takes app routes (`Server.Handle`) and settings sections
+  (`Branding.Extensions`, a JS module), and the store keeps the generic import helpers.
+- **On-demand history** (`bridge.Service.LoadOlder`, Instagram's "Load earlier messages from Instagram"): one backfill
+  page per click through bridgev2's own backfill task, with the queue itself off.
+- **WhatsApp history** uses the backfill queue: for WhatsApp it reads the phone's one-time history transfer from the
+  bridge database (no network requests except media downloads), and without it the connector deletes all but each
+  chat's latest messages from the transfer.
+
+Not verified (needs real accounts): a WhatsApp link and history transfer, an Instagram login, and on-demand history
+against Instagram. The full-history request values (`fullHistory*` in bottled-whatsapp's connector.go) are educated
+guesses: the connector only sends them if all three are set.
+
 ## Phase 1: `bottled-bridge-core` (new repo, Go module)
 
 Move the network-agnostic code out of bottled-fb-messenger (`internal/` → exported packages). About 80% of the
