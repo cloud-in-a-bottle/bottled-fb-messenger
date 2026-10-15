@@ -6,7 +6,7 @@ go 1.27.0
 replace github.com/imroc/req/v3 => github.com/beeper/req/v3 v3.0.0-20260925135712-b49593750e56
 
 require (
-	github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015183846-ec4cbe96b897
+	github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015185717-808dbe0021b3
 	github.com/rs/zerolog v1.35.1
 	go.mau.fi/mautrix-meta v0.2609.0
 	golang.org/x/image v0.47.0
@@ -19,7 +19,7 @@ require (
 	github.com/andybalholm/brotli v1.2.4 // indirect
 	github.com/beeper/argo-go v1.1.2 // indirect
 	github.com/beeper/poly1305 v0.0.0-20250815183548-d4eede7bbf3c // indirect
-	github.com/cloud-in-a-bottle/messaging-service-spec v0.0.0-20261015182926-7bb8231f8070 // indirect
+	github.com/cloud-in-a-bottle/messaging-service-spec v0.1.0 // indirect
 	github.com/coder/websocket v1.8.15 // indirect
 	github.com/coreos/go-systemd/v22 v22.7.0 // indirect
 	github.com/elliotchance/orderedmap/v3 v3.1.0 // indirect
