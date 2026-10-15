@@ -12,8 +12,10 @@ on your server, and puts a web chat UI on top.
    cookie header or as JSON also works.) Don't log out of that browser session afterwards, as that signs this server
    out too. Logging in with your email/phone and password through Messenger's mobile-app API is also offered, and
    may ask for a 2FA code or for you to approve the login on another device.
-2. **Wait for history.** The chat list and recent messages arrive first; then older history is fetched in the
-   background, a batch of 100 messages per chat every 20 seconds, back to the start of each chat.
+2. **History.** The chat list arrives first, with each chat's most recent messages (up to 100); after any downtime,
+   up to 1,000 missed messages per chat are caught up. Older history isn't fetched: reading every chat back to the
+   start is traffic no normal client makes, so it's off. To turn it on, set `Queue.Enabled` in
+   `internal/messenger/service.go`; it then works through every chat, 100 messages every 20 seconds.
 3. **Import encrypted chat history (optional).** End-to-end encrypted chats (most one-to-one chats now) only get
    messages from after this server logged in. To fill in what came before: on messenger.com, open Privacy & safety ›
    End-to-end encrypted chats › Message storage › *Download secure storage data*, and upload the zip in settings ›

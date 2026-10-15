@@ -55,9 +55,11 @@ func bridgeConfig() *bridgeconfig.BridgeConfig {
 			MaxInitialMessages: 100,
 			MaxCatchupMessages: 1000,
 			Threads:            bridgeconfig.BackfillThreadsConfig{MaxInitialMessages: 50},
-			// Then work backwards through each chat's whole history, a batch at a time.
+			// Off: working backwards through every chat's whole history is traffic no normal client makes, and a
+			// likelier way to draw Meta's attention to the account. The bridge still records a backfill task per chat,
+			// so turning this on later picks up every chat.
 			Queue: bridgeconfig.BackfillQueueConfig{
-				Enabled:    true,
+				Enabled:    false,
 				BatchSize:  100,
 				BatchDelay: 20,
 				MaxBatches: -1,
