@@ -127,5 +127,5 @@ func (c importChats) SearchPeople(ctx context.Context, name string) ([]importer.
 }
 
 func (c importChats) StartChat(ctx context.Context, remoteID string) (int64, error) {
-	return c.svc.StartChat(ctx, remoteID)
+	return c.svc.StartChatWithPerson(ctx, remoteID)
 }
