@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+	zlog "github.com/rs/zerolog/log"
 
 	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/config"
 	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/events"
@@ -27,6 +28,10 @@ func main() {
 	// Info, not the zerolog default of everything: debug and trace logs include message contents and every request.
 	log := zerolog.New(zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.DateTime, NoColor: true}).
 		Level(zerolog.InfoLevel).With().Timestamp().Logger()
+	// mautrix-meta's Lightspeed parser logs through zerolog's global logger, warning about every field whose type
+	// Meta has changed ("Failed to set int64") and every dependency it skips: hundreds of lines per sync about data
+	// the connector doesn't use. Keep only its errors.
+	zlog.Logger = log.Level(zerolog.ErrorLevel)
 	if err := run(log); err != nil {
 		log.Fatal().Err(err).Msg("Exiting")
 	}
