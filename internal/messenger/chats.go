@@ -105,3 +105,33 @@ func (s *Service) SearchPeople(ctx context.Context, query string) ([]FoundPerson
 	}
 	return found, nil
 }
+
+// SearchDebug is TEMPORARY: the raw search results of both requests, unfiltered.
+func (s *Service) SearchDebug(ctx context.Context, query string) (map[string]any, error) {
+	login := s.currentLogin(ctx)
+	if login == nil {
+		return nil, ErrNotLoggedIn
+	}
+	client := login.Client.(*connector.MetaClient).Client
+	task := &socket.SearchUserTask{
+		Query: query,
+		SupportedTypes: []table.SearchType{
+			table.SearchTypeContact, table.SearchTypeGroup, table.SearchTypePage, table.SearchTypeNonContact,
+			table.SearchTypeIGContactFollowing, table.SearchTypeIGContactNonFollowing,
+			table.SearchTypeIGNonContactFollowing, table.SearchTypeIGNonContactNonFollowing,
+			table.SearchTypeCommunityMessagingThread,
+		},
+		SurfaceType: 5,
+	}
+	secondary := *task
+	secondary.Secondary = true
+	primary, err := client.ExecuteTasks(ctx, task)
+	if err != nil {
+		return nil, err
+	}
+	second, err := client.ExecuteTasks(ctx, &secondary)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"primary": primary.LSInsertSearchResult, "secondary": second.LSInsertSearchResult}, nil
+}
