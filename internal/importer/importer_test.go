@@ -255,7 +255,7 @@ func TestImport(t *testing.T) {
 		t.Fatalf("upload not cleaned up: %v", err)
 	}
 
-	page, err := f.st.MessagesPage(f.ctx, f.aliceDM, 0, 100)
+	page, err := f.st.MessagesPage(f.ctx, f.aliceDM, nil, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func TestImport(t *testing.T) {
 	if status.Counts.Imported != 0 || status.Counts.Duplicates != 9 {
 		t.Fatalf("re-import wasn't a no-op: %+v", status.Counts)
 	}
-	page, _ = f.st.MessagesPage(f.ctx, f.aliceDM, 0, 100)
+	page, _ = f.st.MessagesPage(f.ctx, f.aliceDM, nil, 100)
 	if len(page.Messages) != 7 {
 		t.Fatalf("re-import duplicated messages: %d", len(page.Messages))
 	}
@@ -377,7 +377,7 @@ func TestDMNameMismatch(t *testing.T) {
 	if status.State != StateDone || status.Counts.Duplicates != 1 {
 		t.Fatalf("unexpected result: %+v", status)
 	}
-	page, err := f.st.MessagesPage(f.ctx, f.aliceDM, 0, 100)
+	page, err := f.st.MessagesPage(f.ctx, f.aliceDM, nil, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

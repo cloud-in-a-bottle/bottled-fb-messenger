@@ -6,7 +6,7 @@ go 1.27.0
 replace github.com/imroc/req/v3 => github.com/beeper/req/v3 v3.0.0-20260925135712-b49593750e56
 
 require (
-	github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015185717-808dbe0021b3
+	github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015213754-581eeb9fd635
 	github.com/rs/zerolog v1.35.1
 	go.mau.fi/mautrix-meta v0.2609.0
 	golang.org/x/image v0.47.0
