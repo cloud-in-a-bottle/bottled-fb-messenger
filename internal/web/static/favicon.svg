@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A bottle (neck, cork, rounded body) holding a Messenger-style speech bubble. Chunky shapes read at 16px. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#0a7cff"/>
+      <stop offset="0.6" stop-color="#a033ff"/>
+      <stop offset="1" stop-color="#ff5c87"/>
+    </linearGradient>
+  </defs>
+  <rect x="25" y="2" width="14" height="7" rx="2" fill="#a86b32"/>
+  <path d="M23 9h18v8c0 2 2 3 5 4.5C52 24 56 28 56 35v19a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8V35c0-7 4-11 10-13.5 3-1.5 5-2.5 5-4.5z" fill="url(#g)"/>
+  <path d="M32 27c-9.4 0-17 6.9-17 15.4 0 4.6 2.2 8.7 5.8 11.5V60l5.6-3.1c1.8.5 3.6.8 5.6.8 9.4 0 17-6.9 17-15.4S41.4 27 32 27z" fill="#ffffff"/>
+  <path d="M21.5 47l8.2-8.7 4.2 4.4 7.6-4.4-8.2 8.7-4.2-4.4z" fill="#0a7cff"/>
+</svg>

@@ -1,0 +1,26 @@
+[app]
+name = "bottled-fb-messenger"
+version = "0.1.0"
+description = "A Facebook Messenger client: logs in as you through mautrix-meta's connector, with a web chat UI and a sqlite message store"
+
+[runtime.container]
+image = "Dockerfile"
+port = 8080
+
+[routing]
+health_check = "/health"
+
+[resources]
+memory_mb = 512
+# Compiling mautrix-meta and whatsmeow with cgo needs more than the app does at runtime.
+build_memory_mb = 2048
+cpu_cores = 1
+
+[data]
+# main: the message store (conversations, messages, reactions, ...). bridge: the bridge's own state — Messenger
+# session cookies, end-to-end encryption keys, ID mappings and the history backfill queue.
+sqlite = ["main", "bridge"]
+# Attachment and avatar files, content-addressed under attachments/. Backed up.
+app_data = true
+# Uploaded exports of end-to-end encrypted chats, while they're imported. Not backed up.
+app_temp_data = true

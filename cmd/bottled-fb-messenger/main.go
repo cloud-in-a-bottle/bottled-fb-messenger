@@ -1,0 +1,89 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/rs/zerolog"
+
+	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/config"
+	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/events"
+	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/files"
+	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/importer"
+	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/messenger"
+	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/store"
+	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/web"
+)
+
+const listenAddr = ":8080"
+
+func main() {
+	log := zerolog.New(zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.DateTime}).With().Timestamp().Logger()
+	if err := run(log); err != nil {
+		log.Fatal().Err(err).Msg("Exiting")
+	}
+}
+
+func run(log zerolog.Logger) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	fs, err := files.New(cfg.AttachmentsDir())
+	if err != nil {
+		return err
+	}
+	broker := events.NewBroker()
+	svc, err := messenger.New(cfg.BridgeDBPath, st, fs, broker, log)
+	if err != nil {
+		return err
+	}
+
+	imports, err := importer.NewManager(cfg.ImportsDir(), st, fs, broker, log.With().Str("component", "import").Logger())
+	if err != nil {
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	srv := &http.Server{
+		Addr:    listenAddr,
+		Handler: web.New(cfg, svc, st, fs, broker, imports, log),
+		// Ends open event streams on shutdown.
+		BaseContext: func(net.Listener) context.Context { return ctx },
+	}
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- srv.ListenAndServe()
+	}()
+	log.Info().Str("addr", listenAddr).Msg("Serving")
+	if err = svc.Start(ctx); err != nil {
+		return err
+	}
+
+	select {
+	case <-ctx.Done():
+	case err = <-serveErr:
+		return err
+	}
+	log.Info().Msg("Shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err = srv.Shutdown(shutdownCtx)
+	svc.Stop()
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
