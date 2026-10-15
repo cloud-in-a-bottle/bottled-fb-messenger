@@ -14,8 +14,10 @@ github.com/beeper/poly1305 v0.0.0-20250815183548-d4eede7bbf3c h1:Axyrzr6L42CLNJI
 github.com/beeper/poly1305 v0.0.0-20250815183548-d4eede7bbf3c/go.mod h1:mo9x0FBxrMo75mAnk1ALdXrHfe8NG3C25CFDf4RSRpc=
 github.com/beeper/req/v3 v3.0.0-20260925135712-b49593750e56 h1:VQTcNnqViZfzYJtDue7HUF9Y979KdafTdJkX/DPasSQ=
 github.com/beeper/req/v3 v3.0.0-20260925135712-b49593750e56/go.mod h1:1nX+ECJqEyUXbQHlubo2nKckcfIF7L8+xrG4k4gx1F4=
-github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015071147-a71b4b772310 h1:oaIavy7ph3DJQp+gkI7fTtDAMbLNOISdj24wk5RtoV4=
-github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015071147-a71b4b772310/go.mod h1:mJ2sYcM87+O+8CMdeQ4zw+XxmKM7pXKbQZRhMikJAEo=
+github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015183846-ec4cbe96b897 h1:l5CgZqXm+DhI3bZ/DWEQRT3wYuZqrOOOL6Q4KUXSsEA=
+github.com/cloud-in-a-bottle/bottled-bridge-core v0.0.0-20261015183846-ec4cbe96b897/go.mod h1:VxESMj/M3tmJNK6NJUUxmzMLD4t1r6j41bBYNm0Gur4=
+github.com/cloud-in-a-bottle/messaging-service-spec v0.0.0-20261015182926-7bb8231f8070 h1:wOjSL61L74Ky7Kvz4HcJG5XcR1i2qFYd5WPELzu7MbY=
+github.com/cloud-in-a-bottle/messaging-service-spec v0.0.0-20261015182926-7bb8231f8070/go.mod h1:pKuXwzhQqSCDlB+pUw7fZp6pa+Dw2AYRbLm1MQmgBsI=
 github.com/coder/websocket v1.8.15 h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNUA=
 github.com/coder/websocket v1.8.15/go.mod h1:NX3SzP+inril6yawo5CQXx8+fk145lPDC6pumgx0mVg=
 github.com/coreos/go-systemd/v22 v22.7.0 h1:LAEzFkke61DFROc7zNLX/WA2i5J8gYqe0rSj9KI28KA=

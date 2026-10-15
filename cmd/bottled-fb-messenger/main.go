@@ -65,7 +65,7 @@ func run(log zerolog.Logger) error {
 	}
 	handler, err := web.New(web.Options{
 		Config: cfg, Service: svc, Store: st, Files: fs, Broker: broker, Branding: messenger.Branding, Static: static.FS,
-		Log: log,
+		Log: log, Messaging: &messenger.Messaging,
 	})
 	if err != nil {
 		return err

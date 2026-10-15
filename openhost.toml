@@ -24,3 +24,9 @@ sqlite = ["main", "bridge"]
 app_data = true
 # Uploaded exports of end-to-end encrypted chats, while they're imported. Not backed up.
 app_temp_data = true
+
+# Other apps read and send messages through this one with the messaging service.
+[[services.v2.provides]]
+service = "github.com/cloud-in-a-bottle/messaging-service-spec"
+version = "0.1.0"
+endpoint = "/messaging/"

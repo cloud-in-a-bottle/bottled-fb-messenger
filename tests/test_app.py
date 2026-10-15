@@ -41,3 +41,31 @@ def test_bad_cookies_are_rejected(stack: OpenhostStack) -> None:
     assert response.status_code == 400
     assert "datr" in response.json()["detail"]
     session.post(f"{stack.url}/api/login/cancel")
+
+
+MESSAGING = "github.com/cloud-in-a-bottle/messaging-service-spec"
+
+
+def test_messaging_service_through_the_router(stack: OpenhostStack) -> None:
+    consumer = stack.deploy_service_consumer(MESSAGING, shortname="messaging", grants=["read", "write"])
+    denied = consumer.call("v1/account", method="GET")
+    assert denied.status == 403
+    assert denied.body["error"] == "permission_required"
+    assert {k: denied.body["required_grant"][k] for k in ("grant", "scope")} == {"grant": "read", "scope": "global"}
+
+    stack.grant(consumer.app_id, MESSAGING, "read")
+    account = consumer.call("v1/account", method="GET")
+    assert account.status == 200, account.body
+    assert account.body["network"] == "messenger"
+    assert account.body["state"] == "logged_out"
+    chats = consumer.call("v1/chats", method="GET")
+    assert chats.status == 200, chats.body
+    assert chats.body == {"chats": [], "next_cursor": None}
+
+    write = consumer.call("v1/chats", payload={"address": "messenger:1"})
+    assert write.status == 403
+    assert {k: write.body["required_grant"][k] for k in ("grant", "scope")} == {"grant": "write", "scope": "global"}
+    stack.grant(consumer.app_id, MESSAGING, "write")
+    write = consumer.call("v1/chats", payload={"address": "messenger:1"})
+    assert write.status == 503
+    assert write.body["error"] == "not_connected"
