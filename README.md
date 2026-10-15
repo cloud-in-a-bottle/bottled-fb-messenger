@@ -12,10 +12,11 @@ on your server, and puts a web chat UI on top.
    cookie header or as JSON also works.) Don't log out of that browser session afterwards, as that signs this server
    out too. Logging in with your email/phone and password through Messenger's mobile-app API is also offered, and
    may ask for a 2FA code or for you to approve the login on another device.
-2. **History.** The chat list arrives first, with each chat's most recent messages (up to 100); after any downtime,
-   up to 1,000 missed messages per chat are caught up. Older history isn't fetched: reading every chat back to the
-   start is traffic no normal client makes, so it's off. To turn it on, set `Queue.Enabled` in
-   `internal/messenger/service.go`; it then works through every chat, 100 messages every 20 seconds.
+2. **History.** To keep this server's traffic like someone using Messenger normally, it syncs only the first few
+   pages of your chat list (slowly), and each chat brings its last ~20 messages when it first appears here; after
+   downtime, up to 200 missed messages per chat are caught up. Older chats appear when there's new activity in them,
+   or when you open them with *New chat*. Older history isn't fetched (`Queue.Enabled` in
+   `internal/messenger/service.go` would turn that on: 100 messages per chat every 20 seconds, all the way back).
 3. **Start a chat.** *New chat* lists people from your chats here, and can search Messenger for anyone else.
    Encrypted one-to-one chats with no recent activity may not be in the list until you open them this way.
 4. **Import encrypted chat history (optional).** End-to-end encrypted chats (most one-to-one chats now) only get

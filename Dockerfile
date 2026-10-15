@@ -1,12 +1,15 @@
 FROM docker.io/library/golang:1.27-trixie AS build
 
 WORKDIR /src
+# The module and build caches persist between builds on the same host (podman keeps cache mounts), so a change to
+# this app's code only recompiles its own packages, not mautrix-meta, whatsmeow and cgo sqlite.
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 # cgo for sqlite (mattn/go-sqlite3); sqlite_fts5 for message search.
-RUN CGO_ENABLED=1 go build -tags sqlite_fts5 -trimpath -ldflags "-s -w" -o /out/bottled-fb-messenger ./cmd/bottled-fb-messenger
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=1 go build -tags sqlite_fts5 -trimpath -ldflags "-s -w" -o /out/bottled-fb-messenger ./cmd/bottled-fb-messenger
 
 FROM docker.io/library/debian:trixie-slim
 

@@ -22,6 +22,11 @@ import (
 	"github.com/cloud-in-a-bottle/bottled-fb-messenger/internal/store"
 )
 
+const (
+	threadListPages     = 3
+	threadListPageDelay = 15 * time.Second
+)
+
 // dbOwner marks the bridge database as this app's, so it isn't mistaken for another program's.
 const dbOwner = "bottled-fb-messenger"
 
@@ -50,11 +55,13 @@ func bridgeConfig() *bridgeconfig.BridgeConfig {
 		},
 		// Handle each remote event fully (including the store write) before acknowledging it.
 		PortalEventBuffer: 0,
+		// Kept to about what opening a chat in Messenger loads (one page), so a first sync of many chats isn't a
+		// burst of history requests. Catch-up after downtime only asks for what was actually missed.
 		Backfill: bridgeconfig.BackfillConfig{
 			Enabled:            true,
-			MaxInitialMessages: 100,
-			MaxCatchupMessages: 1000,
-			Threads:            bridgeconfig.BackfillThreadsConfig{MaxInitialMessages: 50},
+			MaxInitialMessages: 20,
+			MaxCatchupMessages: 200,
+			Threads:            bridgeconfig.BackfillThreadsConfig{MaxInitialMessages: 0},
 			// Off: working backwards through every chat's whole history is traffic no normal client makes, and a
 			// likelier way to draw Meta's attention to the account. The bridge still records a backfill task per chat,
 			// so turning this on later picks up every chat.
@@ -88,6 +95,11 @@ func New(bridgeDBPath string, st *store.Store, fs *files.Store, broker *events.B
 	if err = yaml.Unmarshal([]byte(connector.ExampleConfig), &meta.Config); err != nil {
 		return nil, fmt.Errorf("failed to load connector defaults: %w", err)
 	}
+	// The connector pages through the whole inbox on first connect, one page every 2s by default. A few pages,
+	// slowly, is closer to someone scrolling their chat list; older chats appear when there's activity in them, or
+	// can be opened with New chat.
+	meta.Config.ThreadBackfill.BatchCount = threadListPages
+	meta.Config.ThreadBackfill.BatchDelay = threadListPageDelay
 	mx := localmx.New(st, fs, broker, log.With().Str("component", "localmx").Logger())
 	br := bridgev2.NewBridge("", db, log, bridgeConfig(), mx, meta, commands.NewProcessor)
 	meta.SetMaxFileSize(maxFileSize)

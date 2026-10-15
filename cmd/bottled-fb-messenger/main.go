@@ -24,7 +24,9 @@ import (
 const listenAddr = ":8080"
 
 func main() {
-	log := zerolog.New(zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.DateTime}).With().Timestamp().Logger()
+	// Info, not the zerolog default of everything: debug and trace logs include message contents and every request.
+	log := zerolog.New(zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.DateTime, NoColor: true}).
+		Level(zerolog.InfoLevel).With().Timestamp().Logger()
 	if err := run(log); err != nil {
 		log.Fatal().Err(err).Msg("Exiting")
 	}
