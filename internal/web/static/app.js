@@ -639,6 +639,7 @@ function renderMessages({ scroll }) {
     items.push(renderMessage(m, showAuthor));
     lastAuthor = m.author_id;
   }
+  closePopover();
   list.replaceChildren(...items);
   if (scroll === "bottom") box.scrollTop = box.scrollHeight;
   else if (scroll === "keep") box.scrollTop = prevTop + (box.scrollHeight - prevHeight);
@@ -670,7 +671,9 @@ function renderMessage(m, showAuthor) {
     for (const p of parsePreviews(m.link_previews)) bubble.append(renderLinkPreview(p));
     if (!m.body && !m.attachments.length) bubble.append(el("span", { class: "missing" }, "(empty message)"));
   }
-  node.append(bubble);
+  const row = el("div", { class: "msg-row" }, bubble);
+  if (!m.deleted && !(state.detail && state.detail.summary.read_only)) row.append(renderTools(m, node));
+  node.append(row);
   if (m.reactions.length) {
     const groups = new Map();
     for (const r of m.reactions) {
@@ -695,10 +698,11 @@ function renderMessage(m, showAuthor) {
     metaNode.append(`· ${STATUS_TEXT[m.status] || m.status}`);
   }
   node.append(metaNode);
-  if (!m.deleted && !(state.detail && state.detail.summary.read_only)) node.append(renderActions(m));
+  // On touch screens there's no hover: tapping a message shows its tools.
   node.addEventListener("click", (e) => {
-    if (window.matchMedia("(max-width: 760px)").matches && !e.target.closest("a,button,audio,video,img,.quote")) {
-      node.classList.toggle("show-actions");
+    if (window.matchMedia("(hover: none)").matches && !e.target.closest("a,button,audio,video,img,.quote")) {
+      for (const other of document.querySelectorAll(".msg.show-tools")) if (other !== node) other.classList.remove("show-tools");
+      node.classList.toggle("show-tools");
     }
   });
   return node;
@@ -719,31 +723,99 @@ function renderLinkPreview(p) {
     p["og:description"] ? el("small", {}, p["og:description"]) : null);
 }
 
-function renderActions(m) {
-  const myReaction = m.reactions.find((r) => r.mine);
-  const actions = el("div", { class: "actions" });
-  const react = (emoji) => api("POST", `/api/messages/${m.id}/reaction`, { emoji }).catch((e) => toast(e.message));
-  actions.append(
-    el("span", { class: "emoji-picker" }, REACTIONS.map((emoji) => el("button", {
-      title: `React ${emoji}`,
-      onclick: () => react(myReaction && myReaction.emoji === emoji ? null : emoji),
-    }, emoji))),
-    el("button", { title: "Reply", onclick: () => setReply(m) }, "↩"),
-  );
-  if (m.outgoing && m.status !== "pending" && m.status !== "failed") {
-    if (m.body && !m.attachments.length) {
-      actions.append(el("button", { title: "Edit", onclick: () => setEditing(m) }, "✎"));
-    }
-    actions.append(el("button", {
-      title: "Unsend",
-      onclick: async () => {
-        if (!confirm("Unsend this message for everyone?")) return;
-        await api("DELETE", `/api/messages/${m.id}`).catch((e) => toast(e.message));
-      },
-    }, "🗑"));
-  }
-  return actions;
+const ICONS = {
+  more: '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+  reply: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>',
+  react: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.9 2 5.1 2 7 0" stroke-linecap="round"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>',
+};
+
+function toolButton(name, title, onclick) {
+  const button = el("button", { type: "button", class: "tool", title, "aria-label": title, onclick });
+  button.innerHTML = ICONS[name];
+  return button;
 }
+
+// The icons beside a bubble, as on messenger.com: react, reply, and a menu of the rest. In the DOM they follow the
+// bubble; for outgoing messages the row is reversed, so they sit to its left.
+function renderTools(m, node) {
+  const tools = el("div", { class: "tools" });
+  tools.append(
+    toolButton("react", "React", (e) => openPopover(e.currentTarget, node, reactionPicker(m))),
+    toolButton("reply", "Reply", () => setReply(m)),
+  );
+  const items = menuItems(m);
+  if (items.length) tools.append(toolButton("more", "More", (e) => openPopover(e.currentTarget, node, menu(items))));
+  return tools;
+}
+
+function reactionPicker(m) {
+  const mine = m.reactions.find((r) => r.mine);
+  return el("div", { class: "reaction-picker" }, REACTIONS.map((emoji) => el("button", {
+    type: "button",
+    class: mine && mine.emoji === emoji ? "mine" : null,
+    title: mine && mine.emoji === emoji ? "Remove reaction" : `React ${emoji}`,
+    onclick: () => {
+      closePopover();
+      api("POST", `/api/messages/${m.id}/reaction`, { emoji: mine && mine.emoji === emoji ? null : emoji })
+        .catch((e) => toast(e.message));
+    },
+  }, emoji)));
+}
+
+function menuItems(m) {
+  const items = [];
+  const sent = m.outgoing && m.status !== "pending" && m.status !== "failed";
+  if (sent && m.body && !m.attachments.length) items.push(["Edit", () => setEditing(m)]);
+  if (sent) {
+    items.push(["Unsend", async () => {
+      if (!confirm("Unsend this message for everyone?")) return;
+      await api("DELETE", `/api/messages/${m.id}`).catch((e) => toast(e.message));
+    }]);
+  }
+  if (m.body) items.push(["Copy text", () => navigator.clipboard.writeText(m.body).catch((e) => toast(e.message))]);
+  return items;
+}
+
+function menu(items) {
+  return el("div", { class: "menu" }, items.map(([label, action]) => el("button", {
+    type: "button", onclick: () => { closePopover(); action(); },
+  }, label)));
+}
+
+// One popover at a time, above the button that opened it. It stays until something in it is chosen, or a click
+// elsewhere, Escape or scrolling closes it; its message keeps showing its tools meanwhile.
+let popover = null;
+
+function openPopover(anchor, owner, content) {
+  const reopening = popover && popover.anchor === anchor;
+  closePopover();
+  if (reopening) return;
+  const box = el("div", { class: "popover" }, content);
+  document.body.append(box);
+  owner.classList.add("tools-open");
+  popover = { box, anchor, owner };
+  const a = anchor.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  const left = Math.min(Math.max(8, a.left + a.width / 2 - b.width / 2), window.innerWidth - b.width - 8);
+  const above = a.top - b.height - 10 >= 8;
+  box.style.left = `${left}px`;
+  box.style.top = `${above ? a.top - b.height - 10 : a.bottom + 10}px`;
+  box.classList.add(above ? "above" : "below");
+  box.style.setProperty("--arrow-x", `${a.left + a.width / 2 - left}px`);
+}
+
+function closePopover() {
+  if (!popover) return;
+  popover.box.remove();
+  popover.owner.classList.remove("tools-open");
+  popover = null;
+}
+
+document.addEventListener("mousedown", (e) => {
+  if (popover && !popover.box.contains(e.target) && !popover.anchor.contains(e.target)) closePopover();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePopover(); });
+document.addEventListener("scroll", () => closePopover(), true);
 
 function renderAttachment(a) {
   const url = `/api/attachments/${a.id}`;

@@ -140,9 +140,12 @@ label.check input { width: auto; }
 .load-more { display: block; margin: 0 auto 12px; background: var(--bg-soft); color: var(--fg); }
 #message-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .day { align-self: center; color: var(--fg-muted); font-size: 12px; margin: 12px 0 6px; }
-.msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 75%; position: relative; }
-.msg.out { align-self: flex-end; align-items: flex-end; }
+.msg { display: flex; flex-direction: column; align-items: flex-start; position: relative; }
+.msg.out { align-items: flex-end; }
 .msg.highlight .bubble { outline: 2px solid var(--accent); }
+.msg-row { display: flex; align-items: center; gap: 2px; width: 100%; }
+.msg.out .msg-row { flex-direction: row-reverse; }
+.msg-row > .bubble { max-width: min(75%, 640px); }
 .msg .author { font-size: 12px; color: var(--fg-muted); margin: 6px 0 2px 10px; }
 .bubble {
   background: var(--bubble-in); border-radius: 18px; padding: 7px 12px;
@@ -179,16 +182,40 @@ label.check input { width: auto; }
 }
 .reactions span.mine { border-color: var(--accent); }
 .update { align-self: center; color: var(--update); font-size: 13px; margin: 6px 0; text-align: center; }
-.actions {
-  position: absolute; top: 0; display: none; gap: 2px;
-  background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 2px;
+/* message tools: react, reply, more, beside the bubble on hover */
+.tools { display: flex; visibility: hidden; flex: none; }
+.msg:hover .tools, .msg.tools-open .tools, .msg.show-tools .tools { visibility: visible; }
+.msg.out .tools { flex-direction: row-reverse; }
+.tools .tool {
+  background: none; color: var(--fg-muted); padding: 4px; border-radius: 50%; width: 32px; height: 32px;
+  display: grid; place-items: center;
 }
-.msg:not(.out) .actions { left: 100%; margin-left: 4px; }
-.msg.out .actions { right: 100%; margin-right: 4px; }
-.msg:hover .actions, .msg.show-actions .actions { display: flex; }
-.actions button { background: none; color: var(--fg); padding: 2px 6px; font-size: 15px; }
-.actions button:hover { background: var(--bg-hover); }
-.emoji-picker { display: flex; gap: 2px; }
+.tools .tool svg:not([fill="none"]) { fill: currentColor; }
+.tools .tool:hover, .msg.tools-open .tool:focus { background: var(--bg-hover); color: var(--fg); }
+.popover {
+  position: fixed; z-index: 20; background: var(--bg); border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .18), 0 0 0 1px var(--border);
+}
+.popover::after {
+  content: ""; position: absolute; left: calc(var(--arrow-x) - 7px); width: 14px; height: 14px;
+  background: var(--bg); transform: rotate(45deg); box-shadow: 1px 1px 0 var(--border);
+}
+.popover.above::after { bottom: -7px; }
+.popover.below::after { top: -7px; box-shadow: -1px -1px 0 var(--border); }
+.popover > * { position: relative; z-index: 1; }
+.reaction-picker { display: flex; gap: 2px; padding: 6px 8px; border-radius: 24px; }
+.popover:has(.reaction-picker) { border-radius: 28px; }
+.reaction-picker button {
+  background: none; font-size: 24px; line-height: 1; padding: 4px; border-radius: 50%;
+  transition: transform .1s;
+}
+.reaction-picker button:hover { transform: scale(1.25); }
+.reaction-picker button.mine { background: var(--bg-hover); }
+.menu { display: flex; flex-direction: column; padding: 8px; min-width: 160px; }
+.menu button {
+  background: none; color: var(--fg); text-align: left; padding: 9px 12px; border-radius: 8px; font-size: 15px;
+}
+.menu button:hover { background: var(--bg-hover); }
 .mention { font-weight: 600; }
 .style-BOLD { font-weight: 700; }
 .style-ITALIC { font-style: italic; }
@@ -245,10 +272,7 @@ form.inline button { flex: none; }
   .shell.in-thread .sidebar { display: none; }
   .shell:not(.in-thread) .thread { display: none; }
   .back { display: block; }
-  .msg { max-width: 88%; }
-  .actions { position: static; margin: 2px 0 0 !important; }
-  .msg:hover .actions { display: none; }
-  .msg.show-actions .actions { display: flex; }
+  .msg-row > .bubble { max-width: 80%; }
 }
 .thread-avatar { display: flex; }
 .recovery-key {
